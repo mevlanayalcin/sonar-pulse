@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no" />
+<title>SONAR PULSE: NULL ISLAND — 4-Stem Abyssal Rhythm Game</title>
+<style>
+  :root {
+    --bg: #04080f;
+    --panel: rgba(8, 16, 28, 0.82);
+    --border: rgba(86, 232, 198, 0.24);
+    --drums: #00f0b5;
+    --bass: #38c4ff;
+    --other: #b882ff;
+    --vocals: #ffb648;
+    --text: #e6f3f8;
+    --muted: #7c97ab;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  canvas#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* HUD */
+  .hud-top {
+    position: fixed; top: 18px; left: 22px; right: 22px; z-index: 10;
+    display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none;
+  }
+  .coord-badge {
+    background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(10px);
+    padding: 10px 16px; border-radius: 10px;
+  }
+  .coord-title { font-size: 13px; letter-spacing: 0.24em; font-weight: 700; color: var(--drums); }
+  .coord-sub { font-size: 11px; letter-spacing: 0.14em; color: var(--muted); margin-top: 3px; font-family: ui-monospace, monospace; }
+
+  .score-box {
+    text-align: right; background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(10px);
+    padding: 10px 18px; border-radius: 10px; min-width: 210px;
+  }
+  .score-val { font-size: 28px; font-weight: 800; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+  .score-meta { font-size: 11px; color: var(--muted); letter-spacing: 0.14em; display: flex; justify-content: flex-end; gap: 12px; margin-top: 2px; font-family: ui-monospace, monospace; }
+  .score-meta b { color: var(--drums); }
+
+  /* Live 4-Stem Mixer Telemetry */
+  .stem-rack {
+    position: fixed; left: 22px; bottom: 22px; z-index: 10; pointer-events: none;
+    background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(10px);
+    padding: 12px 14px; border-radius: 10px; width: 228px;
+  }
+  .stem-hdr { font-size: 10px; letter-spacing: 0.2em; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .stem-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 11px; font-family: ui-monospace, monospace; }
+  .stem-row:last-child { margin-bottom: 0; }
+  .stem-key { width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; font-weight: 800; font-size: 11px; color: #04080f; }
+  .stem-name { width: 52px; color: var(--text); font-size: 10px; letter-spacing: 0.08em; }
+  .stem-bar-bg { flex: 1; height: 7px; border-radius: 4px; background: rgba(255,255,255,0.08); overflow: hidden; }
+  .stem-bar { height: 100%; width: 100%; transition: width 0.08s linear, opacity 0.12s; border-radius: 4px; }
+
+  /* Progress & Controls */
+  .progress-wrap {
+    position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 20; background: rgba(255,255,255,0.06);
+  }
+  .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--drums), var(--bass), var(--other)); transition: width 0.1s linear; }
+
+  .combo-center {
+    position: fixed; top: 15%; left: 50%; transform: translateX(-50%); z-index: 9;
+    text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.2s;
+  }
+  .combo-center.show { opacity: 1; }
+  .combo-num { font-size: 52px; font-weight: 900; line-height: 1; letter-spacing: -0.02em; text-shadow: 0 0 28px rgba(0, 240, 181, 0.45); }
+  .combo-lbl { font-size: 11px; letter-spacing: 0.28em; color: var(--muted); margin-top: 2px; }
+  .judge-txt { font-size: 15px; font-weight: 800; letter-spacing: 0.22em; margin-top: 6px; min-height: 20px; }
+
+  .voice-banner {
+    position: fixed; top: 82px; left: 50%; transform: translateX(-50%); z-index: 10;
+    background: rgba(5, 14, 24, 0.85); border: 1px solid rgba(0, 240, 181, 0.35);
+    padding: 6px 16px; border-radius: 999px; font-size: 11px; letter-spacing: 0.16em;
+    color: #b8f6e8; font-family: ui-monospace, monospace; opacity: 0; transition: opacity 0.3s; pointer-events: none;
+  }
+  .voice-banner.show { opacity: 1; }
+
+  /* Touch / Click Pads */
+  .pads {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 12;
+    display: flex; gap: 12px;
+  }
+  .pad {
+    width: 82px; height: 62px; border-radius: 12px; background: rgba(10, 19, 32, 0.78);
+    border: 2px solid rgba(255,255,255,0.16); color: var(--text); cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 18px; backdrop-filter: blur(8px); transition: transform 0.05s, box-shadow 0.08s;
+  }
+  .pad span { font-size: 9px; letter-spacing: 0.14em; font-weight: 600; opacity: 0.75; margin-top: 2px; }
+  .pad[data-lane="0"] { border-color: rgba(0,240,181,0.55); color: var(--drums); }
+  .pad[data-lane="1"] { border-color: rgba(56,196,255,0.55); color: var(--bass); }
+  .pad[data-lane="2"] { border-color: rgba(184,130,255,0.55); color: var(--other); }
+  .pad[data-lane="3"] { border-color: rgba(255,182,72,0.55); color: var(--vocals); }
+  .pad.active { transform: scale(0.93); background: rgba(255,255,255,0.14); box-shadow: 0 0 26px currentColor; }
+
+  .top-actions {
+    position: fixed; right: 22px; bottom: 22px; z-index: 12; display: flex; gap: 8px;
+  }
+  .mini-btn {
+    background: var(--panel); border: 1px solid var(--border); color: var(--text);
+    padding: 8px 13px; border-radius: 8px; font-size: 11px; letter-spacing: 0.14em;
+    cursor: pointer; font-weight: 700; backdrop-filter: blur(8px);
+  }
+  .mini-btn:hover { border-color: var(--drums); color: var(--drums); }
+  .mini-btn.on { background: rgba(0, 240, 181, 0.18); border-color: var(--drums); color: var(--drums); }
+
+  /* Overlay Screens */
+  .overlay {
+    position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 42%, rgba(6, 22, 36, 0.72), rgba(2, 5, 11, 0.94));
+    backdrop-filter: blur(8px); padding: 20px; transition: opacity 0.35s;
+  }
+  .overlay.hidden { opacity: 0; pointer-events: none; }
+  .card {
+    max-width: 600px; width: 100%; background: rgba(8, 15, 27, 0.92);
+    border: 1px solid rgba(0, 240, 181, 0.3); border-radius: 18px; padding: 34px 36px;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255,255,255,0.06);
+    text-align: center;
+  }
+  .kicker { font-size: 11px; letter-spacing: 0.28em; color: var(--drums); font-weight: 700; font-family: ui-monospace, monospace; }
+  h1 { font-size: 38px; letter-spacing: 0.14em; margin: 10px 0 6px; font-weight: 900; }
+  .sub { font-size: 14px; color: #a7c0d0; line-height: 1.55; margin-bottom: 22px; }
+  .specs {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 22px;
+  }
+  .spec {
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px; padding: 10px 6px;
+  }
+  .spec b { display: block; font-size: 16px; color: #fff; font-family: ui-monospace, monospace; }
+  .spec span { font-size: 9px; letter-spacing: 0.14em; color: var(--muted); }
+  .mode-row { display: flex; gap: 10px; justify-content: center; margin-bottom: 22px; flex-wrap: wrap; }
+  .mode-btn {
+    padding: 9px 16px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(255,255,255,0.04); color: #cde1ee; font-size: 12px; font-weight: 700;
+    letter-spacing: 0.1em; cursor: pointer;
+  }
+  .mode-btn.sel { border-color: var(--drums); background: rgba(0,240,181,0.16); color: var(--drums); }
+  .cta {
+    width: 100%; padding: 15px 24px; border-radius: 11px; border: none; cursor: pointer;
+    background: linear-gradient(135deg, #00f0b5, #28c5ff); color: #021018;
+    font-size: 15px; font-weight: 900; letter-spacing: 0.2em; transition: transform 0.1s, filter 0.15s;
+  }
+  .cta:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .cta:disabled { opacity: 0.55; cursor: wait; }
+  .foot-note { font-size: 11px; color: var(--muted); margin-top: 16px; line-height: 1.5; }
+  .rank-big { font-size: 74px; font-weight: 900; color: var(--drums); text-shadow: 0 0 36px rgba(0,240,181,0.55); margin: 6px 0; }
+  @media (max-width: 780px) {
+    .stem-rack { display: none; }
+    .pad { width: 68px; height: 56px; }
+    h1 { font-size: 28px; }
+  }
+</style>
+</head>
+<body>
+<div class="progress-wrap"><div class="progress-fill" id="progFill"></div></div>
+<canvas id="stage"></canvas>
+
+<div class="hud-top">
+  <div class="coord-badge">
+    <div class="coord-title">SONAR PULSE · NULL ISLAND</div>
+    <div class="coord-sub" id="coordSub">00°00'00"N · 00°00'00"E · 120 BPM · F MINOR</div>
+  </div>
+  <div class="score-box">
+    <div class="score-val" id="scoreVal">000000</div>
+    <div class="score-meta">
+      <span>ACC <b id="accVal">100.0%</b></span>
+      <span>MULT <b id="multVal">x1</b></span>
+    </div>
+  </div>
+</div>
+
+<div class="voice-banner" id="voiceBanner">BUOY 00 ONLINE · LOCK ONTO THE SONAR PULSE</div>
+
+<div class="combo-center" id="comboCenter">
+  <div class="combo-num" id="comboNum">0</div>
+  <div class="combo-lbl">HARMONIC LOCK</div>
+  <div class="judge-txt" id="judgeTxt"></div>
+</div>
+
+<div class="stem-rack">
+  <div class="stem-hdr"><span>LIVE 4-STEM MIXER</span><span id="timeVal">0:00 / 2:58</span></div>
+  <div class="stem-row"><div class="stem-key" style="background:var(--drums)">D</div><div class="stem-name">DRUMS</div><div class="stem-bar-bg"><div class="stem-bar" id="bar0" style="background:var(--drums)"></div></div></div>
+  <div class="stem-row"><div class="stem-key" style="background:var(--bass)">F</div><div class="stem-name">BASS</div><div class="stem-bar-bg"><div class="stem-bar" id="bar1" style="background:var(--bass)"></div></div></div>
+  <div class="stem-row"><div class="stem-key" style="background:var(--other)">J</div><div class="stem-name">SYNTH</div><div class="stem-bar-bg"><div class="stem-bar" id="bar2" style="background:var(--other)"></div></div></div>
+  <div class="stem-row"><div class="stem-key" style="background:var(--vocals)">K</div><div class="stem-name">VOCALS</div><div class="stem-bar-bg"><div class="stem-bar" id="bar3" style="background:var(--vocals)"></div></div></div>
+</div>
+
+<div class="pads">
+  <button class="pad" data-lane="0">D<span>DRUMS</span></button>
+  <button class="pad" data-lane="1">F<span>BASS</span></button>
+  <button class="pad" data-lane="2">J<span>SYNTH</span></button>
+  <button class="pad" data-lane="3">K<span>VOCALS</span></button>
+</div>
+
+<div class="top-actions">
+  <button class="mini-btn" id="autoBtn">AUTOPLAY: OFF</button>
+  <button class="mini-btn" id="restartBtn">RESTART</button>
+</div>
+
+<!-- Start Overlay -->
+<div class="overlay" id="startOverlay">
+  <div class="card">
+    <div class="kicker">CHROMA AWARDS SEASON 2 · GAME: MUSIC &amp; RHYTHM</div>
+    <h1>SONAR PULSE</h1>
+    <p class="sub">Pilot the autonomous oceanographic buoy at <b>0°N 0°E (Null Island)</b>. Hit incoming cymatic sonar waves on <b>D · F · J · K</b> (or tap pads) to lock all four live Lyria 3.5 audio stems. Miss a lane, and its stem physically ducks out of the live WebAudio mix.</p>
+    <div class="specs">
+      <div class="spec"><b>120</b><span>BPM GRID</span></div>
+      <div class="spec"><b>4 STEMS</b><span>LIVE WEBAUDIO</span></div>
+      <div class="spec"><b id="noteCountSpec">501</b><span>ONSET NOTES</span></div>
+      <div class="spec"><b>0°N 0°E</b><span>NULL ISLAND</span></div>
+    </div>
+    <div class="mode-row">
+      <button class="mode-btn sel" data-mode="standard">STANDARD</button>
+      <button class="mode-btn" data-mode="focus">FOCUS (WIDE WINDOW)</button>
+      <button class="mode-btn" data-mode="demo">AUTOPLAY DEMO</button>
+    </div>
+    <button class="cta" id="startBtn">INITIALIZE BUOY &amp; PLAY</button>
+    <div class="foot-note">Original 4-stem track composed in Google Flow Music (Lyria 3.5) · Tactical radio callouts &amp; hydrophone SFX synthesized with ElevenLabs · Built by Mevlana Yalcin</div>
+  </div>
+</div>
+
+<!-- Results Overlay -->
+<div class="overlay hidden" id="endOverlay">
+  <div class="card">
+    <div class="kicker">TRANSMISSION COMPLETE · NULL ISLAND MAPPED</div>
+    <div class="rank-big" id="rankBig">S</div>
+    <div class="specs">
+      <div class="spec"><b id="resScore">0</b><span>FINAL SCORE</span></div>
+      <div class="spec"><b id="resAcc">100%</b><span>ACCURACY</span></div>
+      <div class="spec"><b id="resCombo">0</b><span>MAX COMBO</span></div>
+      <div class="spec"><b id="resPerf">0</b><span>PERFECTS</span></div>
+    </div>
+    <button class="cta" id="playAgainBtn">DEPLOY AGAIN</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+  const COLORS = ['#00f0b5', '#38c4ff', '#b882ff', '#ffb648'];
+  const KEYS = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3, ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3 };
+  const STEMS = ['drums', 'bass', 'other', 'vocals'];
+
+  let W = 0, H = 0, DPR = 1;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * DPR; canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  let beatmap = null;
+  let audioCtx = null;
+  let analyser = null, freqData = null;
+  let stemBuffers = {}, voBuffers = {};
+  let stemSources = [], stemGains = [], stemDuckUntil = [0, 0, 0, 0];
+  let mode = 'standard', autoplay = false;
+  let playing = false, finished = false, startTime = 0, songTime = 0;
+
+  let notesState = [];
+  let score = 0, combo = 0, maxCombo = 0, hits = 0, misses = 0, perfects = 0;
+  let overdrive = false, voicedCombo15 = false, voicedOverdrive = false, lastMissVo = -10;
+  let laneFlash = [0, 0, 0, 0], shockwaves = [], particles = [], stars = [];
+
+  for (let i = 0; i < 110; i++) {
+    stars.push({ x: Math.random(), y: Math.random() * 0.44, r: Math.random() * 1.4 + 0.3, p: Math.random() * 6.28 });
+  }
+
+  // UI refs
+  const scoreVal = document.getElementById('scoreVal');
+  const accVal = document.getElementById('accVal');
+  const multVal = document.getElementById('multVal');
+  const comboCenter = document.getElementById('comboCenter');
+  const comboNum = document.getElementById('comboNum');
+  const judgeTxt = document.getElementById('judgeTxt');
+  const voiceBanner = document.getElementById('voiceBanner');
+  const progFill = document.getElementById('progFill');
+  const timeVal = document.getElementById('timeVal');
+  const startOverlay = document.getElementById('startOverlay');
+  const endOverlay = document.getElementById('endOverlay');
+  const startBtn = document.getElementById('startBtn');
+  const autoBtn = document.getElementById('autoBtn');
+
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('sel'));
+      btn.classList.add('sel');
+      mode = btn.dataset.mode;
+      autoplay = (mode === 'demo');
+      autoBtn.textContent = 'AUTOPLAY: ' + (autoplay ? 'ON' : 'OFF');
+      autoBtn.classList.toggle('on', autoplay);
+    });
+  });
+
+  autoBtn.addEventListener('click', () => {
+    autoplay = !autoplay;
+    autoBtn.textContent = 'AUTOPLAY: ' + (autoplay ? 'ON' : 'OFF');
+    autoBtn.classList.toggle('on', autoplay);
+  });
+
+  function showVoiceBanner(text) {
+    voiceBanner.textContent = text;
+    voiceBanner.classList.add('show');
+    clearTimeout(voiceBanner._t);
+    voiceBanner._t = setTimeout(() => voiceBanner.classList.remove('show'), 3600);
+  }
+
+  function playVoice(name, caption) {
+    if (!audioCtx || !voBuffers[name]) return;
+    try {
+      const src = audioCtx.createBufferSource();
+      src.buffer = voBuffers[name];
+      const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 340;
+      const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3400;
+      const g = audioCtx.createGain(); g.gain.value = 0.85;
+      src.connect(hp); hp.connect(lp); lp.connect(g); g.connect(audioCtx.destination);
+      src.start();
+      if (caption) showVoiceBanner(caption);
+    } catch (e) {}
+  }
+
+  function playSonarPing(lane, perfect) {
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    const freqs = [261.63, 311.13, 392.00, 523.25]; // F-minor pentatonic harmonics
+    osc.type = perfect ? 'sine' : 'triangle';
+    osc.frequency.setValueAtTime(freqs[lane] * (perfect ? 2 : 1), now);
+    osc.frequency.exponentialRampToValueAtTime(freqs[lane] * 0.5, now + 0.14);
+    g.gain.setValueAtTime(0.09, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.16);
+  }
+
+  async function loadAllAssets() {
+    if (!beatmap) {
+      const r = await fetch('beatmap.json');
+      beatmap = await r.json();
+      document.getElementById('noteCountSpec').textContent = beatmap.totalNotes;
+    }
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      freqData = new Uint8Array(analyser.frequencyBinCount);
+    }
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+    if (!stemBuffers.drums) {
+      startBtn.textContent = 'LOADING 4 LYRIA STEMS & ELEVENLABS AUDIO...';
+      const loads = [
+        ...STEMS.map(async s => {
+          const ab = await (await fetch(`audio/${s}.mp3`)).arrayBuffer();
+          stemBuffers[s] = await audioCtx.decodeAudioData(ab);
+        }),
+        ...['vo_start', 'vo_combo', 'vo_overdrive', 'vo_miss', 'vo_complete', 'sfx_hydrophone'].map(async v => {
+          try {
+            const ab = await (await fetch(`audio/${v}.mp3`)).arrayBuffer();
+            voBuffers[v] = await audioCtx.decodeAudioData(ab);
+          } catch (e) {}
+        })
+      ];
+      await Promise.all(loads);
+    }
+  }
+
+  function stopStems() {
+    stemSources.forEach(s => { try { s.stop(); } catch (e) {} });
+    stemSources = [];
+    stemGains = [];
+  }
+
+  async function startGame() {
+    startBtn.disabled = true;
+    await loadAllAssets();
+    stopStems();
+    score = 0; combo = 0; maxCombo = 0; hits = 0; misses = 0; perfects = 0;
+    overdrive = false; voicedCombo15 = false; voicedOverdrive = false; lastMissVo = -10;
+    finished = false;
+    stemDuckUntil = [0, 0, 0, 0];
+    shockwaves = []; particles = [];
+    notesState = beatmap.notes.map(n => ({ ...n, hit: false, missed: false }));
+
+    const masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.92;
+    masterGain.connect(analyser);
+    analyser.connect(audioCtx.destination);
+
+    const t0 = audioCtx.currentTime + 0.15;
+    STEMS.forEach((s, idx) => {
+      const src = audioCtx.createBufferSource();
+      src.buffer = stemBuffers[s];
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(1.0, t0);
+      src.connect(g); g.connect(masterGain);
+      src.start(t0);
+      stemSources.push(src);
+      stemGains.push(g);
+    });
+
+    startTime = t0;
+    playing = true;
+    startOverlay.classList.add('hidden');
+    endOverlay.classList.add('hidden');
+    startBtn.disabled = false;
+    startBtn.textContent = 'INITIALIZE BUOY & PLAY';
+    playVoice('vo_start', 'BUOY 00 ONLINE · LOCK ONTO THE SONAR PULSE');
+  }
+
+  function triggerLane(lane, isAuto = false) {
+    laneFlash[lane] = 1.0;
+    const pad = document.querySelector(`.pad[data-lane="${lane}"]`);
+    if (pad) { pad.classList.add('active'); setTimeout(() => pad.classList.remove('active'), 110); }
+    if (!playing) return;
+
+    const perfWin = mode === 'focus' ? 0.095 : 0.072;
+    const goodWin = mode === 'focus' ? 0.185 : 0.145;
+    let best = null, bestDist = 999;
+    for (let i = 0; i < notesState.length; i++) {
+      const n = notesState[i];
+      if (n.hit || n.missed || n.lane !== lane) continue;
+      const d = Math.abs(n.t - songTime);
+      if (d < goodWin && d < bestDist) { best = n; bestDist = d; }
+      if (n.t > songTime + goodWin) break;
+    }
+
+    if (best) {
+      best.hit = true;
+      const isPerf = isAuto || bestDist <= perfWin;
+      hits++;
+      if (isPerf) perfects++;
+      combo++;
+      if (combo > maxCombo) maxCombo = combo;
+      const mult = Math.min(8, 1 + Math.floor(combo / 10));
+      score += (isPerf ? 300 : 150) * mult;
+      overdrive = combo >= 30;
+
+      // Restore stem gain smoothly to 1.0!
+      stemDuckUntil[lane] = 0;
+      if (stemGains[lane]) {
+        stemGains[lane].gain.setTargetAtTime(1.0, audioCtx.currentTime, 0.04);
+      }
+
+      if (!isAuto) playSonarPing(lane, isPerf);
+      showJudge(isPerf ? 'PERFECT' : 'LOCKED', COLORS[lane]);
+      spawnHitFX(lane, isPerf);
+
+      if (combo >= 15 && !voicedCombo15) {
+        voicedCombo15 = true;
+        playVoice('vo_combo', 'HARMONIC LOCK ENGAGED · 4-STEM RESONANCE RISING');
+      } else if (combo >= 35 && !voicedOverdrive) {
+        voicedOverdrive = true;
+        playVoice('vo_overdrive', 'OVERDRIVE ACTIVE · ABYSSAL CYMATICS AT PEAK');
+      }
+    }
+  }
+
+  function showJudge(text, color) {
+    judgeTxt.textContent = text;
+    judgeTxt.style.color = color;
+    comboNum.textContent = combo;
+    comboCenter.classList.toggle('show', combo > 0 || text === 'DRIFT');
+  }
+
+  function getLaneX(lane, progress) {
+    // 3D perspective ocean highway converging toward horizon buoy
+    const cx = W * 0.5;
+    const horizonY = H * 0.36;
+    const hitY = H - 122;
+    const laneOffset = (lane - 1.5);
+    const spreadTop = Math.min(W * 0.14, 150);
+    const spreadBot = Math.min(W * 0.48, 430);
+    const xTop = cx + laneOffset * (spreadTop * 0.52);
+    const xBot = cx + laneOffset * (spreadBot * 0.52);
+    const z = Math.pow(Math.max(0, Math.min(1.18, progress)), 1.65);
+    return {
+      x: xTop + (xBot - xTop) * z,
+      y: horizonY + (hitY - horizonY) * z,
+      scale: 0.25 + z * 0.92
+    };
+  }
+
+  function spawnHitFX(lane, perfect) {
+    const pos = getLaneX(lane, 1.0);
+    shockwaves.push({ x: pos.x, y: pos.y, r: 12, maxR: perfect ? 130 : 85, col: COLORS[lane], a: 0.95 });
+    const count = perfect ? 18 : 10;
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const sp = (Math.random() * 4.5 + 1.8) * (perfect ? 1.3 : 1.0);
+      particles.push({ x: pos.x, y: pos.y, vx: Math.cos(ang)*sp, vy: Math.sin(ang)*sp - 1.5, col: COLORS[lane], a: 1, r: Math.random()*3+1.5 });
+    }
+  }
+
+  function finishSong() {
+    playing = false;
+    finished = true;
+    const total = hits + misses;
+    const acc = total > 0 ? (hits / total) * 100 : 100;
+    const rank = acc >= 97 ? 'S+' : acc >= 92 ? 'S' : acc >= 84 ? 'A' : acc >= 70 ? 'B' : 'C';
+    document.getElementById('rankBig').textContent = rank;
+    document.getElementById('resScore').textContent = score.toLocaleString();
+    document.getElementById('resAcc').textContent = acc.toFixed(1) + '%';
+    document.getElementById('resCombo').textContent = maxCombo;
+    document.getElementById('resPerf').textContent = perfects;
+    endOverlay.classList.remove('hidden');
+    playVoice('vo_complete', 'TRANSMISSION COMPLETE · NULL ISLAND COORDINATES CONFIRMED');
+  }
+
+  window.addEventListener('keydown', e => {
+    if (e.repeat) return;
+    if (e.code in KEYS) { e.preventDefault(); triggerLane(KEYS[e.code]); }
+    else if (e.code === 'Space' && !playing && !startOverlay.classList.contains('hidden')) { e.preventDefault(); startGame(); }
+  });
+  document.querySelectorAll('.pad').forEach(p => {
+    const lane = parseInt(p.dataset.lane, 10);
+    p.addEventListener('pointerdown', e => { e.preventDefault(); triggerLane(lane); });
+  });
+  startBtn.addEventListener('click', startGame);
+  document.getElementById('playAgainBtn').addEventListener('click', startGame);
+  document.getElementById('restartBtn').addEventListener('click', startGame);
+
+  // Main 60fps Abyssal Cymatic Ocean Render Loop
+  let tIdle = 0;
+  function render() {
+    requestAnimationFrame(render);
+    tIdle += 0.016;
+
+    let bassEnergy = 0.15, midEnergy = 0.15;
+    if (playing && audioCtx && analyser) {
+      songTime = audioCtx.currentTime - startTime;
+      analyser.getByteFrequencyData(freqData);
+      let bSum = 0, mSum = 0;
+      for (let i = 0; i < 12; i++) bSum += freqData[i];
+      for (let i = 12; i < 48; i++) mSum += freqData[i];
+      bassEnergy = bSum / (12 * 255);
+      midEnergy = mSum / (36 * 255);
+
+      // Autoplay & miss check
+      const missWin = mode === 'focus' ? 0.19 : 0.15;
+      for (let i = 0; i < notesState.length; i++) {
+        const n = notesState[i];
+        if (n.hit || n.missed) continue;
+        if (autoplay && Math.abs(n.t - songTime) <= 0.025) {
+          triggerLane(n.lane, true);
+        } else if (songTime - n.t > missWin) {
+          n.missed = true;
+          misses++;
+          if (combo >= 12 && songTime - lastMissVo > 14) {
+            lastMissVo = songTime;
+            playVoice('vo_miss', 'SIGNAL DRIFT DETECTED · RE-ACQUIRE THE RHYTHM');
+          }
+          combo = 0; overdrive = false;
+          showJudge('DRIFT', '#ff5468');
+          // Dynamic stem ducking penalty!
+          stemDuckUntil[n.lane] = audioCtx.currentTime + 1.15;
+          if (stemGains[n.lane]) {
+            stemGains[n.lane].gain.setTargetAtTime(0.18, audioCtx.currentTime, 0.03);
+          }
+        }
+        if (n.t > songTime + 2.2) break;
+      }
+
+      // Recover ducked stems after penalty expires
+      const nowAC = audioCtx.currentTime;
+      for (let l = 0; l < 4; l++) {
+        const ducked = stemDuckUntil[l] > nowAC;
+        if (!ducked && stemGains[l] && stemGains[l].gain.value < 0.95) {
+          stemGains[l].gain.setTargetAtTime(1.0, nowAC, 0.12);
+        }
+        const bar = document.getElementById('bar' + l);
+        if (bar) {
+          const lvl = ducked ? 18 : Math.min(100, 38 + (l < 2 ? bassEnergy : midEnergy) * 95);
+          bar.style.width = lvl + '%';
+          bar.style.opacity = ducked ? '0.35' : '1';
+        }
+      }
+
+      // HUD updates
+      scoreVal.textContent = String(score).padStart(6, '0');
+      const total = hits + misses;
+      accVal.textContent = (total > 0 ? (hits / total) * 100 : 100).toFixed(1) + '%';
+      multVal.textContent = 'x' + Math.min(8, 1 + Math.floor(combo / 10));
+      const dur = beatmap ? beatmap.duration : 178;
+      progFill.style.width = Math.min(100, Math.max(0, (songTime / dur) * 100)) + '%';
+      const fmt = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+      timeVal.textContent = `${fmt(Math.max(0, songTime))} / ${fmt(dur)}`;
+      if (songTime >= dur - 0.5 && !finished) finishSong();
+    }
+
+    // Background Abyssal Sky & Horizon Glow
+    const horizonY = H * 0.36;
+    const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
+    sky.addColorStop(0, '#02050b');
+    sky.addColorStop(0.65, overdrive ? '#081b2a' : '#05101c');
+    sky.addColorStop(1, overdrive ? '#0b3838' : '#08222a');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, horizonY);
+
+    // Stars
+    for (const s of stars) {
+      const a = 0.25 + 0.45 * Math.sin(tIdle * 1.4 + s.p);
+      ctx.fillStyle = `rgba(195, 240, 255, ${a})`;
+      ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Ocean base
+    const sea = ctx.createLinearGradient(0, horizonY, 0, H);
+    sea.addColorStop(0, '#061924');
+    sea.addColorStop(0.5, '#040d17');
+    sea.addColorStop(1, '#02050a');
+    ctx.fillStyle = sea;
+    ctx.fillRect(0, horizonY, W, H - horizonY);
+
+    // Concentric Cymatic Sonar Rings radiating from the Null Island Buoy on the horizon!
+    const cx = W * 0.5;
+    const pulseR = 1 + bassEnergy * 0.45;
+    for (let k = 0; k < 7; k++) {
+      const phase = ((tIdle * 0.42 + k / 7) % 1);
+      const rx = (45 + phase * W * 0.58) * pulseR;
+      const ry = (10 + phase * H * 0.28) * pulseR;
+      const alpha = (1 - phase) * (overdrive ? 0.38 : 0.22);
+      ctx.strokeStyle = overdrive ? `rgba(0, 240, 181, ${alpha})` : `rgba(56, 196, 255, ${alpha})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(cx, horizonY + 14 + phase * 85, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Glowing Null Island Oceanographic Buoy Silhouette at 0°N 0°E
+    const buoyPulse = 0.7 + bassEnergy * 0.9;
+    const glow = ctx.createRadialGradient(cx, horizonY - 12, 2, cx, horizonY - 12, 75 * buoyPulse);
+    glow.addColorStop(0, overdrive ? 'rgba(0, 255, 195, 0.85)' : 'rgba(0, 240, 181, 0.62)');
+    glow.addColorStop(0.5, 'rgba(56, 196, 255, 0.16)');
+    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(cx, horizonY - 12, 75 * buoyPulse, 0, Math.PI * 2); ctx.fill();
+
+    // Buoy lattice tower
+    ctx.strokeStyle = 'rgba(180, 245, 232, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 14, horizonY + 6); ctx.lineTo(cx, horizonY - 38); ctx.lineTo(cx + 14, horizonY + 6);
+    ctx.moveTo(cx - 8, horizonY - 12); ctx.lineTo(cx + 8, horizonY - 12);
+    ctx.stroke();
+    ctx.fillStyle = '#00f0b5';
+    ctx.beginPath(); ctx.arc(cx, horizonY - 40, 4 + bassEnergy * 3.5, 0, Math.PI * 2); ctx.fill();
+
+    // FFT Spectrum Horizon Bars
+    if (freqData && playing) {
+      const bars = 44, bw = (W * 0.68) / bars;
+      for (let i = 0; i < bars; i++) {
+        const v = freqData[i + 2] / 255;
+        const bh = v * 58;
+        ctx.fillStyle = `rgba(0, 240, 181, ${0.12 + v * 0.35})`;
+        ctx.fillRect(cx - (bars * bw) / 2 + i * bw, horizonY - bh, bw - 3, bh);
+      }
+    }
+
+    // 4-Lane Sonar Highway Perspective Grid
+    for (let l = 0; l < 4; l++) {
+      const p0 = getLaneX(l, 0);
+      const p1 = getLaneX(l, 1.04);
+      ctx.strokeStyle = laneFlash[l] > 0.05 ? COLORS[l] : 'rgba(110, 180, 210, 0.18)';
+      ctx.lineWidth = laneFlash[l] > 0.05 ? 3.5 : 1.5;
+      ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+
+      // Hit receptor ring
+      const ph = getLaneX(l, 1.0);
+      ctx.save();
+      ctx.strokeStyle = COLORS[l];
+      ctx.globalAlpha = 0.45 + laneFlash[l] * 0.55;
+      ctx.lineWidth = 3 + laneFlash[l] * 3;
+      ctx.beginPath();
+      ctx.ellipse(ph.x, ph.y, 34, 15, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      if (laneFlash[l] > 0.05) {
+        ctx.fillStyle = COLORS[l];
+        ctx.globalAlpha = laneFlash[l] * 0.25;
+        ctx.fill();
+      }
+      ctx.restore();
+      laneFlash[l] = Math.max(0, laneFlash[l] - 0.08);
+    }
+
+    // Horizon horizontal wave lines scrolling toward player on 120 BPM beat!
+    const beatPhase = playing ? (songTime * 2) % 1 : (tIdle * 2) % 1;
+    for (let b = 0; b < 5; b++) {
+      const prog = ((b + beatPhase) / 5);
+      const left = getLaneX(-0.5, prog);
+      const right = getLaneX(3.5, prog);
+      ctx.strokeStyle = `rgba(90, 195, 225, ${0.06 + prog * 0.12})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(left.x, left.y); ctx.lineTo(right.x, right.y); ctx.stroke();
+    }
+
+    // Incoming Notes (1.65s lead time from horizon buoy to hit ring)
+    if (playing) {
+      const lead = 1.65;
+      for (let i = 0; i < notesState.length; i++) {
+        const n = notesState[i];
+        if (n.hit || n.missed) continue;
+        const dt = n.t - songTime;
+        if (dt > lead) break;
+        if (dt < -0.2) continue;
+        const prog = 1 - (dt / lead);
+        const pos = getLaneX(n.lane, prog);
+        const rx = 32 * pos.scale, ry = 13 * pos.scale;
+        ctx.save();
+        ctx.shadowColor = COLORS[n.lane];
+        ctx.shadowBlur = 18;
+        ctx.fillStyle = COLORS[n.lane];
+        ctx.beginPath(); ctx.ellipse(pos.x, pos.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath(); ctx.ellipse(pos.x, pos.y, rx * 0.45, ry * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Shockwaves & Particles
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      const sw = shockwaves[i];
+      sw.r += 5.5; sw.a -= 0.045;
+      if (sw.a <= 0) { shockwaves.splice(i, 1); continue; }
+      ctx.save();
+      ctx.strokeStyle = sw.col; ctx.globalAlpha = sw.a; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.ellipse(sw.x, sw.y, sw.r, sw.r * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy; p.vy += 0.14; p.a -= 0.032;
+      if (p.a <= 0) { particles.splice(i, 1); continue; }
+      ctx.fillStyle = p.col; ctx.globalAlpha = p.a;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+  render();
+})();
+</script>
+</body>
+</html>
