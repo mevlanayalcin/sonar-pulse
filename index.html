@@ -548,7 +548,7 @@
       for (let i = 0; i < notesState.length; i++) {
         const n = notesState[i];
         if (n.hit || n.missed) continue;
-        if (autoplay && Math.abs(n.t - songTime) <= 0.12) {
+        if (autoplay && songTime >= n.t - 0.035) {
           triggerLane(n.lane, true);
         } else if (songTime - n.t > missWin) {
           n.missed = true;
