@@ -4,6 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no,viewport-fit=cover" />
 <title>SONAR PULSE: NULL ISLAND — 4-Stem WebGL2 Abyssal Rhythm Game</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2304080f'/%3E%3Cg fill='none' stroke-linecap='round'%3E%3Ccircle cx='32' cy='32' r='22' stroke='%2338c4ff' stroke-width='3' opacity='.45'/%3E%3Ccircle cx='32' cy='32' r='14' stroke='%2300f0b5' stroke-width='4' opacity='.8'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='6' fill='%2300f0b5'/%3E%3C/svg%3E" />
 <style>
   :root {
     --bg: #04080f;
@@ -18,7 +19,7 @@
     --muted: #7c97ab;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; touch-action: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; touch-action: none; }
   canvas#bg { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
   canvas#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; background: transparent; touch-action: none; }
 
@@ -60,7 +61,7 @@
   .progress-wrap { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 20; background: rgba(255,255,255,0.06); }
   .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--drums), var(--bass), var(--other)); }
 
-  .combo-center { position: fixed; top: 15%; left: 50%; transform: translateX(-50%); z-index: 9; text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
+  .combo-center { position: fixed; top: max(15%, 124px); left: 50%; transform: translateX(-50%); z-index: 9; text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
   .combo-center.show { opacity: 1; }
   .combo-num { font-size: 52px; font-weight: 900; line-height: 1; letter-spacing: -0.02em; text-shadow: 0 0 28px rgba(0, 240, 181, 0.45); }
   .combo-lbl { font-size: 11px; letter-spacing: 0.28em; color: var(--muted); margin-top: 2px; }
@@ -154,6 +155,11 @@
   .err-msg { display: none; margin-top: 10px; font-size: 12px; color: #ffd0d6; background: rgba(255, 84, 104, 0.12); border: 1px solid rgba(255, 84, 104, 0.45); border-radius: 8px; padding: 8px 10px; text-align: left; font-family: ui-monospace, monospace; }
   .err-msg.show { display: block; }
   .foot-note { font-size: 11px; color: var(--muted); margin-top: 14px; line-height: 1.5; }
+  .card.fail { border-color: rgba(255, 84, 104, 0.6); box-shadow: 0 28px 80px rgba(0, 0, 0, 0.7), 0 0 60px rgba(255, 84, 104, 0.16), inset 0 1px 0 rgba(255,255,255,0.06); }
+  .card.fail .kicker { color: var(--miss); }
+  .card.fail .rank-big { color: var(--miss); text-shadow: 0 0 36px rgba(255, 84, 104, 0.55); }
+  .card.fail #bestLine b { color: var(--vocals); }
+  .card.practice .rank-big { color: var(--muted); text-shadow: none; }
   .rank-big { font-size: 74px; font-weight: 900; color: var(--drums); text-shadow: 0 0 36px rgba(0,240,181,0.55); margin: 2px 0; line-height: 1.1; }
   .auto-badge { display: none; margin: 8px auto 4px; padding: 5px 12px; border-radius: 6px; background: rgba(255,182,72,0.16); border: 1px solid var(--vocals); color: var(--vocals); font-size: 11px; font-weight: 800; letter-spacing: 0.24em; width: fit-content; }
   .auto-badge.show { display: block; }
@@ -170,6 +176,22 @@
   .countdown b.tick { animation: tick 0.62s ease-out; }
   @keyframes tick { from { transform: scale(1.6); opacity: 0; } 30% { opacity: 1; } to { transform: scale(0.9); opacity: 0.85; } }
 
+  /* Tablets and small laptops: the mixer rack would sit on the DRUMS ring and the action buttons on the J/K pads.
+     Drop the rack and lift the buttons into a second top row, with the radio banner docked beside them. */
+  @media (max-width: 1280px) {
+    .stem-rack { display: none; }
+    .top-actions { top: 106px; bottom: auto; right: 22px; flex-wrap: nowrap; }
+    .mini-btn { padding: 7px 10px; font-size: 10px; letter-spacing: 0.1em; }
+    .voice-banner { top: 107px; left: 22px; transform: none; font-size: 10px; letter-spacing: 0.1em; max-width: calc(100vw - 420px); overflow: hidden; text-overflow: ellipsis; }
+    .combo-center { top: max(15%, 152px); }
+  }
+  /* Short landscape viewports (phones on their side): tighten the centre stack */
+  @media (max-height: 520px) {
+    .combo-num { font-size: 34px; }
+    .combo-lbl { display: none; }
+    .judge-txt { font-size: 12px; margin-top: 2px; }
+    .milestone { font-size: 24px; top: 46%; }
+  }
   @media (max-width: 780px) {
     .stem-rack { display: none; }
     .coord-sub { display: none; }
@@ -179,10 +201,10 @@
     .score-box { min-width: 0; padding: 8px 12px; }
     .score-val { font-size: 22px; }
     .score-meta { font-size: 10px; gap: 8px; }
-    .top-actions { top: 86px; bottom: auto; right: 10px; left: 10px; gap: 6px; }
+    .top-actions { top: 86px; bottom: auto; right: 10px; left: 10px; gap: 6px; flex-wrap: wrap; }
     .mini-btn { padding: 7px 9px; font-size: 10px; letter-spacing: 0.08em; }
-    .voice-banner { top: 128px; font-size: 9px; padding: 5px 10px; max-width: calc(100vw - 20px); overflow: hidden; text-overflow: ellipsis; }
-    .combo-center { top: 16.5%; }
+    .voice-banner { top: 128px; left: 50%; transform: translateX(-50%); font-size: 9px; letter-spacing: 0.16em; padding: 5px 10px; max-width: calc(100vw - 20px); overflow: hidden; text-overflow: ellipsis; }
+    .combo-center { top: max(16.5%, 166px); }
     .pad { width: 68px; height: 56px; }
     .pads { gap: 10px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
     h1 { font-size: 28px; }
@@ -200,7 +222,7 @@
 <div class="hud-top">
   <div class="coord-badge">
     <div class="coord-title">SONAR PULSE · NULL ISLAND</div>
-    <div class="coord-sub" id="coordSub">00°00'00"N · 00°00'00"E · 120 BPM · F MINOR</div>
+    <div class="coord-sub" id="coordSub">00°00'00"N · 00°00'00"E · 126 BPM · F MINOR</div>
     <span class="diff-tag" id="diffTag">NORMAL</span><span class="diff-tag auto" id="autoTag">AUTOPLAY</span>
   </div>
   <div class="score-box">
@@ -222,7 +244,7 @@
 <div class="milestone" id="milestone">50 COMBO</div>
 
 <div class="stem-rack">
-  <div class="stem-hdr"><span>LIVE 4-STEM MIXER</span><span id="timeVal">0:00 / 2:58</span></div>
+  <div class="stem-hdr"><span>LIVE 4-STEM MIXER</span><span id="timeVal">0:00 / 2:49</span></div>
   <div class="stem-row" id="row0"><div class="stem-key" style="background:var(--drums)">D</div><div class="stem-name">DRUMS</div><div class="stem-bar-bg"><div class="stem-bar" id="bar0" style="background:var(--drums)"></div></div><div class="duck-tag">DUCKED</div></div>
   <div class="stem-row" id="row1"><div class="stem-key" style="background:var(--bass)">F</div><div class="stem-name">BASS</div><div class="stem-bar-bg"><div class="stem-bar" id="bar1" style="background:var(--bass)"></div></div><div class="duck-tag">DUCKED</div></div>
   <div class="stem-row" id="row2"><div class="stem-key" style="background:var(--other)">J</div><div class="stem-name">SYNTH</div><div class="stem-bar-bg"><div class="stem-bar" id="bar2" style="background:var(--other)"></div></div><div class="duck-tag">DUCKED</div></div>
@@ -248,11 +270,11 @@
   <div class="card">
     <div class="kicker">CHROMA AWARDS SEASON 2 · GAME: MUSIC &amp; RHYTHM</div>
     <h1>SONAR PULSE</h1>
-    <p class="sub">Pilot the autonomous oceanographic buoy at <b>0°N 0°E (Null Island)</b>. Hit incoming cymatic sonar waves on <b>D · F · J · K</b>, or tap the pads or the 4 sonar rings, to lock all four live Lyria 3.5 stems. Miss a lane and its stem ducks out of the live WebAudio mix. Mashing is punished: a tap with no wave nearby is a <b>GHOST</b> and breaks your combo.</p>
+    <p class="sub">Pilot the autonomous oceanographic buoy at <b>0°N 0°E (Null Island)</b>. Hit incoming cymatic sonar waves on <b>D · F · J · K</b>, or tap the pads or the 4 sonar rings, to lock all four live Lyria 3.5 stems. Miss a lane and its stem ducks out of the live WebAudio mix. Mashing is punished: every tap with no wave in its hit window is a <b>GHOST</b> that breaks your combo, ducks that stem and counts against accuracy. Finish under 50% and the signal is lost.</p>
     <div class="specs">
-      <div class="spec"><b>120</b><span>BPM GRID</span></div>
+      <div class="spec"><b>126</b><span>BPM GRID</span></div>
       <div class="spec"><b>4 STEMS</b><span>LIVE WEBAUDIO</span></div>
-      <div class="spec"><b id="noteCountSpec">501</b><span>NOTES</span></div>
+      <div class="spec"><b id="noteCountSpec">536</b><span>NOTES</span></div>
       <div class="spec"><b id="bestSpec">—</b><span>BEST SCORE</span></div>
     </div>
     <div class="row-lbl">DIFFICULTY</div>
@@ -297,8 +319,8 @@
 
 <!-- Results Overlay -->
 <div class="overlay hidden" id="endOverlay">
-  <div class="card">
-    <div class="kicker">TRANSMISSION COMPLETE · NULL ISLAND MAPPED</div>
+  <div class="card" id="endCard">
+    <div class="kicker" id="endKicker">TRANSMISSION COMPLETE · NULL ISLAND MAPPED</div>
     <div class="auto-badge" id="autoBadge">AUTOPLAY DEMO · NOT RANKED</div>
     <div class="rank-big" id="rankBig">S</div>
     <div class="best-line" id="bestLine"></div>
@@ -328,9 +350,10 @@
   const KEYS = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3, ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3 };
   const STEMS = ['drums', 'bass', 'other', 'vocals'];
   const SFX = ['vo_start', 'vo_combo', 'vo_overdrive', 'vo_miss', 'vo_complete', 'sfx_hydrophone'];
-  const SIXTEENTH = 0.125;          // 120 BPM
+  const SIXTEENTH = 60/126/4;       // 126 BPM sixteenth = 0.119048 s (the stems measure 126.0 BPM)
+  const BEAT = SIXTEENTH * 4;
+  const FAIL_ACC = 50;              // below this the run is SIGNAL LOST
   const LEAD = 1.65;                // seconds from horizon to hit ring
-  const GHOST_WIN = 0.35;
   const DIFFS = {
     easy:   { perf: 0.090, good: 0.170, label: 'EASY' },
     normal: { perf: 0.072, good: 0.140, label: 'NORMAL' },
@@ -648,12 +671,16 @@ void main() {
   /* ============================== CHART BUILDER ============================== */
   function estimateGridPhase(notes) {
     let best = 0, bestCount = -1;
-    for (let ph = 0; ph < 125; ph++) {
+    for (let ph = 0; ph < Math.ceil(SIXTEENTH * 1000); ph++) {
       let c = 0; const p = ph / 1000;
       for (const n of notes) { const r = (((n.t - p) % SIXTEENTH) + SIXTEENTH) % SIXTEENTH; if (Math.min(r, SIXTEENTH - r) < 0.02) c++; }
       if (c > bestCount) { bestCount = c; best = p; }
     }
     return best;
+  }
+  // The beatmap carries the measured beat phase; fall back to estimating the sixteenth phase from the notes.
+  function mapPhase(map) {
+    return typeof map.offset === 'number' && isFinite(map.offset) ? (((map.offset % BEAT) + BEAT) % BEAT) : estimateGridPhase(map.notes);
   }
   function snap(t, within) {
     const k = Math.round((t - gridPhase) / SIXTEENTH), g = gridPhase + k * SIXTEENTH;
@@ -709,7 +736,7 @@ void main() {
 
   /* ============================== ASSET LOADING ============================== */
   // Prefetch the compressed bytes on page load; decode only after the user's click.
-  const ASSETS = [...STEMS.map(s => ({ name: s, url: `audio/${s}.mp3`, stem: true, size: 2138632 })), ...SFX.map(s => ({ name: s, url: `audio/${s}.mp3`, stem: false, size: 70000 }))];
+  const ASSETS = [...STEMS.map(s => ({ name: s, url: `audio/${s}.mp3`, stem: true, size: 2034729 })), ...SFX.map(s => ({ name: s, url: `audio/${s}.mp3`, stem: false, size: 70000 }))];
   const progress = { loaded: 0, total: ASSETS.reduce((a, b) => a + b.size, 0), perAsset: {} };
   let prefetchPromise = null;
   async function fetchBytes(asset) {
@@ -777,7 +804,7 @@ void main() {
     const [map, list] = await prefetchAll();
     if (!rawMap) {
       if (!map || !Array.isArray(map.notes) || !map.notes.length) throw new Error('beatmap.json is empty or malformed.');
-      rawMap = map; gridPhase = estimateGridPhase(rawMap.notes); chartCache = {};
+      rawMap = map; gridPhase = mapPhase(rawMap); chartCache = {};
     }
     await Promise.all(list.map(async ([a, ab]) => {
       if (!ab) { decodeDone++; return; }
@@ -796,7 +823,7 @@ void main() {
     refreshBest();
   }
   prefetchAll().then(([map]) => {
-    if (!rawMap && map && map.notes) { rawMap = map; gridPhase = estimateGridPhase(rawMap.notes); refreshBest(); }
+    if (!rawMap && map && map.notes) { rawMap = map; gridPhase = mapPhase(rawMap); refreshBest(); }
   }).catch(() => {});
 
   /* ============================== AUDIO FX ============================== */
@@ -871,7 +898,7 @@ void main() {
         head = 0;
         if (debugSeek > 0) notesState.forEach(n => { if (n.t < debugSeek + 0.5) { n.hit = true; n.skipped = true; } });
         const lastNote = chart.length ? chart[chart.length - 1].t : rawMap.duration - 3;
-        endAt = Math.min(lastNote + 2.5, (rawMap.duration || 178) - 0.05);
+        endAt = Math.min(lastNote + 2.5, (rawMap.duration || 169.5) - 0.05);
 
         fadeGain.gain.cancelScheduledValues(audioCtx.currentTime);
         fadeGain.gain.setValueAtTime(1, audioCtx.currentTime);
@@ -977,19 +1004,16 @@ void main() {
     if (!playing || paused || counting || finished) return;
     if (!isAuto && autoplay) return;
     const D = DIFFS[difficulty];
-    let best = null, bestDist = 999, nearest = 999;
+    let best = null, bestDist = 999;
     for (let i = head; i < notesState.length; i++) {
       const n = notesState[i];
-      if (n.t > tEvt + GHOST_WIN) break;
+      if (n.t > tEvt + D.good) break;
       if (n.hit || n.missed || n.lane !== lane) continue;
       const d = Math.abs(n.t - tEvt);
-      if (d < nearest) nearest = d;
       if (d <= D.good && d < bestDist) { best = n; bestDist = d; }
     }
-    if (!best) {
-      if (nearest > GHOST_WIN) registerGhost(lane);
-      return;
-    }
+    // Any tap that does not land inside the GOOD window of a live note on its lane is a ghost. No free taps.
+    if (!best) { registerGhost(lane); return; }
     best.hit = true; best.judged = true;
     const isPerf = isAuto || bestDist <= D.perf;
     const w = isPerf ? 1 : 0.6;
@@ -1016,6 +1040,15 @@ void main() {
     lastMilestone = 0;
     showJudge('GHOST', 'rgba(255, 140, 160, 0.85)');
     missShock = Math.max(missShock, 0.25);
+    // Duck the mashed lane's stem, the same penalty a missed note gets
+    stemDuckUntil[lane] = Math.max(stemDuckUntil[lane], audioCtx.currentTime + 0.8);
+    if (!stemDucked[lane] && stemGains[lane]) stemGains[lane].gain.setTargetAtTime(0.18, audioCtx.currentTime, 0.03);
+    stemDucked[lane] = true;
+  }
+  // Weighted accuracy. Ghost taps are judged events: they sit in the denominator, so mashing cannot buy a rank.
+  function accuracyNow() {
+    const judged = perfects + goods + misses + ghosts;
+    return judged > 0 ? (weightSum / judged) * 100 : null;
   }
   function registerMiss(n) {
     n.missed = true; n.judged = true;
@@ -1059,9 +1092,17 @@ void main() {
 
   function finishSong() {
     playing = false; finished = true;
-    const judged = perfects + goods + misses;
-    const acc = judged > 0 ? (weightSum / judged) * 100 : 100;
-    const rank = acc >= 97 ? 'S+' : acc >= 92 ? 'S' : acc >= 84 ? 'A' : acc >= 70 ? 'B' : acc >= 55 ? 'C' : 'D';
+    const accRaw = accuracyNow();
+    const acc = accRaw === null ? 0 : accRaw;            // nothing judged is not a perfect run
+    const hits = perfects + goods;
+    const practice = debugSeek > 0;                      // ?seek= skips notes: practice only, never ranked or saved
+    const failed = !practice && (hits === 0 || acc < FAIL_ACC);
+    const rank = practice ? '—' : acc >= 97 ? 'S+' : acc >= 92 ? 'S' : acc >= 84 ? 'A' : acc >= 70 ? 'B' : acc >= 55 ? 'C' : 'D';
+    $('endCard').classList.toggle('fail', failed);
+    $('endCard').classList.toggle('practice', practice);
+    $('endKicker').textContent = failed ? 'SIGNAL LOST · RECALIBRATE'
+      : practice ? 'PRACTICE SEEK · NOT RANKED'
+      : 'TRANSMISSION COMPLETE · NULL ISLAND MAPPED';
     $('rankBig').textContent = rank;
     $('resScore').textContent = score.toLocaleString();
     $('resAcc').textContent = acc.toFixed(1) + '%';
@@ -1075,19 +1116,24 @@ void main() {
     $('ghostLine').textContent = `GHOST TAPS ${ghosts} · ${DIFFS[difficulty].label} · OFFSET ${(userOffset * 1000 >= 0 ? '+' : '') + Math.round(userOffset * 1000)} MS`;
     $('autoBadge').classList.toggle('show', autoplayUsed);
     const prevBest = parseInt(LS.get(bestKey(difficulty), '0'), 10) || 0;
-    if (autoplayUsed || debugSeek > 0) {
-      $('bestLine').innerHTML = `BEST (${DIFFS[difficulty].label}) <b>${prevBest ? prevBest.toLocaleString() : '—'}</b> · ${autoplayUsed ? 'DEMO RUNS ARE NOT SAVED' : 'PRACTICE SEEK NOT SAVED'}`;
+    const prevTxt = prevBest ? prevBest.toLocaleString() : '—';
+    if (autoplayUsed || practice) {
+      $('bestLine').innerHTML = `BEST (${DIFFS[difficulty].label}) <b>${prevTxt}</b> · ${autoplayUsed ? 'DEMO RUNS ARE NOT SAVED' : 'PRACTICE SEEK NOT SAVED'}`;
+    } else if (failed) {
+      $('bestLine').innerHTML = `NEED ${FAIL_ACC}% ACCURACY TO MAP THE ISLAND · RUN NOT SAVED · BEST (${DIFFS[difficulty].label}) <b>${prevTxt}</b>`;
     } else if (score > prevBest) {
       LS.set(bestKey(difficulty), score);
-      $('bestLine').innerHTML = `<b>NEW BEST · ${DIFFS[difficulty].label}</b> · PREVIOUS ${prevBest ? prevBest.toLocaleString() : '—'}`;
+      $('bestLine').innerHTML = `<b>NEW BEST · ${DIFFS[difficulty].label}</b> · PREVIOUS ${prevTxt}`;
     } else {
       $('bestLine').innerHTML = `BEST (${DIFFS[difficulty].label}) <b>${prevBest.toLocaleString()}</b>`;
     }
+    $('playAgainBtn').textContent = failed ? 'RECALIBRATE & REDEPLOY' : 'DEPLOY AGAIN';
     endOverlay.classList.remove('hidden');
     comboCenter.classList.remove('show');
     const stopAt = audioCtx.currentTime + 0.05;
     stemSources.forEach(s => { try { s.stop(stopAt); } catch (e) {} });
-    playVoice('vo_complete', 'TRANSMISSION COMPLETE · NULL ISLAND COORDINATES CONFIRMED');
+    if (failed) playVoice('vo_miss', 'SIGNAL LOST · RECALIBRATE AND REDEPLOY THE BUOY');
+    else if (!practice) playVoice('vo_complete', 'TRANSMISSION COMPLETE · NULL ISLAND COORDINATES CONFIRMED');
   }
 
   /* ============================== INPUT ============================== */
@@ -1165,17 +1211,17 @@ void main() {
         bars[l].style.opacity = stemDucked[l] ? '0.35' : '1';
       }
       scoreVal.textContent = String(score).padStart(6, '0');
-      const judged = perfects + goods + misses;
-      accVal.textContent = (judged ? (weightSum / judged) * 100 : 100).toFixed(1) + '%';
+      const accLive = accuracyNow();
+      accVal.textContent = (accLive === null ? 100 : accLive).toFixed(1) + '%';
       multVal.textContent = 'x' + Math.min(8, 1 + Math.floor(combo / 10));
       progFill.style.width = Math.min(100, Math.max(0, (songTime / endAt) * 100)) + '%';
       const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
       timeVal.textContent = `${fmt(Math.max(0, songTime))} / ${fmt(endAt)}`;
       if (songTime + userOffset >= endAt && !finished) finishSong();
     }
-    // beat-synced pulse (120 BPM quarter notes on the detected grid)
+    // beat-synced pulse: 126 BPM = 2.1 quarter notes per second, phased to the beatmap's measured beat offset
     const st = playing ? songTime : tIdle;
-    const beatPhase = ((((st - gridPhase) * 2) % 1) + 1) % 1;
+    const beatPhase = ((((st - gridPhase) * 2.1) % 1) + 1) % 1;
     const bp = playing && !paused ? Math.exp(-beatPhase * 7) : 0;
     beatPulse = Math.max(bp, beatPulse - dt * 3);
 
@@ -1318,16 +1364,6 @@ void main() {
   }
   requestAnimationFrame(render);
 
-  // Read-only telemetry for automated verification
-  window.__SONAR = {
-    gl: GLINFO,
-    get state() {
-      return { playing, paused, counting, finished, difficulty, autoplay, autoplayUsed, offsetMs: Math.round(userOffset * 1000),
-        songTime, notes: notesState.length, perfects, goods, misses, ghosts, combo, score, ctxState: audioCtx ? audioCtx.state : 'none', endAt };
-    },
-    chartCounts() { return rawMap ? { easy: buildChart('easy').length, normal: buildChart('normal').length, hard: buildChart('hard').length,
-      chordsNormal: buildChart('normal').filter(n => n.chord !== undefined).length / 2, gridPhase } : null; }
-  };
 })();
 </script>
 </body>
