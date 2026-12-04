@@ -2,40 +2,39 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no" />
-<title>SONAR PULSE: NULL ISLAND — 4-Stem Abyssal Rhythm Game</title>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no,viewport-fit=cover" />
+<title>SONAR PULSE: NULL ISLAND — 4-Stem WebGL2 Abyssal Rhythm Game</title>
 <style>
   :root {
     --bg: #04080f;
-    --panel: rgba(8, 16, 28, 0.82);
+    --panel: rgba(8, 16, 28, 0.78);
     --border: rgba(86, 232, 198, 0.24);
     --drums: #00f0b5;
     --bass: #38c4ff;
     --other: #b882ff;
     --vocals: #ffb648;
+    --miss: #ff5468;
     --text: #e6f3f8;
     --muted: #7c97ab;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
-  canvas#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; touch-action: none; }
+  canvas#bg { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+  canvas#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; background: transparent; touch-action: none; }
 
   /* HUD */
   .hud-top {
     position: fixed; top: 18px; left: 22px; right: 22px; z-index: 10;
     display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none;
   }
-  .coord-badge {
-    background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(10px);
-    padding: 10px 16px; border-radius: 10px;
-  }
+  .coord-badge { background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(10px); padding: 10px 16px; border-radius: 10px; }
   .coord-title { font-size: 13px; letter-spacing: 0.24em; font-weight: 700; color: var(--drums); }
   .coord-sub { font-size: 11px; letter-spacing: 0.14em; color: var(--muted); margin-top: 3px; font-family: ui-monospace, monospace; }
+  .diff-tag { display: inline-block; margin-top: 5px; font-size: 10px; letter-spacing: 0.2em; font-weight: 800; color: #04080f; background: var(--drums); padding: 2px 7px; border-radius: 4px; }
+  .diff-tag.auto { background: var(--vocals); margin-left: 4px; display: none; }
+  .diff-tag.auto.show { display: inline-block; }
 
-  .score-box {
-    text-align: right; background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(10px);
-    padding: 10px 18px; border-radius: 10px; min-width: 210px;
-  }
+  .score-box { text-align: right; background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(10px); padding: 10px 18px; border-radius: 10px; min-width: 210px; }
   .score-val { font-size: 28px; font-weight: 800; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
   .score-meta { font-size: 11px; color: var(--muted); letter-spacing: 0.14em; display: flex; justify-content: flex-end; gap: 12px; margin-top: 2px; font-family: ui-monospace, monospace; }
   .score-meta b { color: var(--drums); }
@@ -44,7 +43,7 @@
   .stem-rack {
     position: fixed; left: 22px; bottom: 22px; z-index: 10; pointer-events: none;
     background: var(--panel); border: 1px solid var(--border); backdrop-filter: blur(10px);
-    padding: 12px 14px; border-radius: 10px; width: 228px;
+    padding: 12px 14px; border-radius: 10px; width: 240px;
   }
   .stem-hdr { font-size: 10px; letter-spacing: 0.2em; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; }
   .stem-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 11px; font-family: ui-monospace, monospace; }
@@ -53,38 +52,38 @@
   .stem-name { width: 52px; color: var(--text); font-size: 10px; letter-spacing: 0.08em; }
   .stem-bar-bg { flex: 1; height: 7px; border-radius: 4px; background: rgba(255,255,255,0.08); overflow: hidden; }
   .stem-bar { height: 100%; width: 100%; transition: width 0.08s linear, opacity 0.12s; border-radius: 4px; }
+  .duck-tag { width: 44px; font-size: 9px; letter-spacing: 0.1em; font-weight: 800; color: var(--miss); opacity: 0; text-align: right; transition: opacity 0.1s; }
+  .stem-row.ducked .duck-tag { opacity: 1; }
+  .stem-row.ducked .stem-name { color: var(--miss); }
 
-  /* Progress & Controls */
-  .progress-wrap {
-    position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 20; background: rgba(255,255,255,0.06);
-  }
-  .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--drums), var(--bass), var(--other)); transition: width 0.1s linear; }
+  /* Song progress */
+  .progress-wrap { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 20; background: rgba(255,255,255,0.06); }
+  .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--drums), var(--bass), var(--other)); }
 
-  .combo-center {
-    position: fixed; top: 15%; left: 50%; transform: translateX(-50%); z-index: 9;
-    text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.2s;
-  }
+  .combo-center { position: fixed; top: 15%; left: 50%; transform: translateX(-50%); z-index: 9; text-align: center; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
   .combo-center.show { opacity: 1; }
   .combo-num { font-size: 52px; font-weight: 900; line-height: 1; letter-spacing: -0.02em; text-shadow: 0 0 28px rgba(0, 240, 181, 0.45); }
   .combo-lbl { font-size: 11px; letter-spacing: 0.28em; color: var(--muted); margin-top: 2px; }
   .judge-txt { font-size: 15px; font-weight: 800; letter-spacing: 0.22em; margin-top: 6px; min-height: 20px; }
+  .judge-txt.pop { animation: pop 0.18s ease-out; }
+  @keyframes pop { from { transform: scale(1.35); } to { transform: scale(1); } }
+  .milestone { position: fixed; top: 31%; left: 50%; transform: translate(-50%, -50%) scale(0.6); z-index: 9; pointer-events: none; font-size: 34px; font-weight: 900; letter-spacing: 0.18em; color: #fff; opacity: 0; text-shadow: 0 0 30px var(--drums), 0 0 60px var(--bass); }
+  .milestone.go { animation: mile 1.1s ease-out forwards; }
+  @keyframes mile { 0% { opacity: 0; transform: translate(-50%,-50%) scale(0.6);} 15% { opacity: 1; transform: translate(-50%,-50%) scale(1.15);} 70% { opacity: 1; transform: translate(-50%,-50%) scale(1);} 100% { opacity: 0; transform: translate(-50%,-60%) scale(1);} }
 
   .voice-banner {
     position: fixed; top: 82px; left: 50%; transform: translateX(-50%); z-index: 10;
     background: rgba(5, 14, 24, 0.85); border: 1px solid rgba(0, 240, 181, 0.35);
-    padding: 6px 16px; border-radius: 999px; font-size: 11px; letter-spacing: 0.16em;
+    padding: 6px 16px; border-radius: 999px; font-size: 11px; letter-spacing: 0.16em; white-space: nowrap;
     color: #b8f6e8; font-family: ui-monospace, monospace; opacity: 0; transition: opacity 0.3s; pointer-events: none;
   }
   .voice-banner.show { opacity: 1; }
 
   /* Touch / Click Pads */
-  .pads {
-    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 12;
-    display: flex; gap: 12px;
-  }
+  .pads { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 12; display: flex; gap: 12px; }
   .pad {
-    width: 82px; height: 62px; border-radius: 12px; background: rgba(10, 19, 32, 0.78);
-    border: 2px solid rgba(255,255,255,0.16); color: var(--text); cursor: pointer;
+    position: relative; width: 82px; height: 62px; border-radius: 12px; background: rgba(10, 19, 32, 0.78);
+    border: 2px solid rgba(255,255,255,0.16); color: var(--text); cursor: pointer; touch-action: none;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     font-weight: 800; font-size: 18px; backdrop-filter: blur(8px); transition: transform 0.05s, box-shadow 0.08s;
   }
@@ -94,10 +93,11 @@
   .pad[data-lane="2"] { border-color: rgba(184,130,255,0.55); color: var(--other); }
   .pad[data-lane="3"] { border-color: rgba(255,182,72,0.55); color: var(--vocals); }
   .pad.active { transform: scale(0.93); background: rgba(255,255,255,0.14); box-shadow: 0 0 26px currentColor; }
+  .pad::after { content: 'DUCKED'; position: absolute; top: -16px; left: 0; right: 0; font-size: 9px; letter-spacing: 0.14em; color: var(--miss); opacity: 0; transition: opacity 0.1s; }
+  .pad.ducked { border-color: var(--miss) !important; }
+  .pad.ducked::after { opacity: 1; }
 
-  .top-actions {
-    position: fixed; right: 22px; bottom: 22px; z-index: 12; display: flex; gap: 8px;
-  }
+  .top-actions { position: fixed; right: 22px; bottom: 22px; z-index: 12; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
   .mini-btn {
     background: var(--panel); border: 1px solid var(--border); color: var(--text);
     padding: 8px 13px; border-radius: 8px; font-size: 11px; letter-spacing: 0.14em;
@@ -109,35 +109,36 @@
   /* Overlay Screens */
   .overlay {
     position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(circle at 50% 42%, rgba(6, 22, 36, 0.72), rgba(2, 5, 11, 0.94));
-    backdrop-filter: blur(8px); padding: 20px; transition: opacity 0.35s;
+    background: radial-gradient(circle at 50% 42%, rgba(6, 22, 36, 0.55), rgba(2, 5, 11, 0.9));
+    backdrop-filter: blur(6px); padding: 16px; transition: opacity 0.35s; overflow-y: auto; touch-action: pan-y;
   }
-  .overlay.hidden { opacity: 0; pointer-events: none; }
+  .overlay.hidden { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 0.35s, visibility 0s 0.35s; }
   .card {
-    max-width: 600px; width: 100%; background: rgba(8, 15, 27, 0.92);
-    border: 1px solid rgba(0, 240, 181, 0.3); border-radius: 18px; padding: 34px 36px;
-    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255,255,255,0.06);
-    text-align: center;
+    max-width: 620px; width: 100%; max-height: 100%; overflow-y: auto; background: rgba(8, 15, 27, 0.9);
+    border: 1px solid rgba(0, 240, 181, 0.3); border-radius: 18px; padding: 30px 34px;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255,255,255,0.06); text-align: center;
   }
   .kicker { font-size: 11px; letter-spacing: 0.28em; color: var(--drums); font-weight: 700; font-family: ui-monospace, monospace; }
   h1 { font-size: 38px; letter-spacing: 0.14em; margin: 10px 0 6px; font-weight: 900; }
-  .sub { font-size: 14px; color: #a7c0d0; line-height: 1.55; margin-bottom: 22px; }
-  .specs {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 22px;
-  }
-  .spec {
-    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 10px; padding: 10px 6px;
-  }
+  h2 { font-size: 30px; letter-spacing: 0.2em; margin: 8px 0 18px; font-weight: 900; }
+  .sub { font-size: 14px; color: #a7c0d0; line-height: 1.55; margin-bottom: 18px; }
+  .specs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 18px; }
+  .spec { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 10px 6px; }
   .spec b { display: block; font-size: 16px; color: #fff; font-family: ui-monospace, monospace; }
   .spec span { font-size: 9px; letter-spacing: 0.14em; color: var(--muted); }
-  .mode-row { display: flex; gap: 10px; justify-content: center; margin-bottom: 22px; flex-wrap: wrap; }
+  .row-lbl { font-size: 10px; letter-spacing: 0.24em; color: var(--muted); margin-bottom: 8px; }
+  .mode-row { display: flex; gap: 10px; justify-content: center; margin-bottom: 16px; flex-wrap: wrap; }
   .mode-btn {
     padding: 9px 16px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.16);
-    background: rgba(255,255,255,0.04); color: #cde1ee; font-size: 12px; font-weight: 700;
-    letter-spacing: 0.1em; cursor: pointer;
+    background: rgba(255,255,255,0.04); color: #cde1ee; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; cursor: pointer;
   }
+  .mode-btn small { display: block; font-size: 9px; font-weight: 600; color: var(--muted); letter-spacing: 0.08em; margin-top: 2px; }
   .mode-btn.sel { border-color: var(--drums); background: rgba(0,240,181,0.16); color: var(--drums); }
+  .mode-btn.sel small { color: #9fe9d6; }
+  .offset-row { display: flex; align-items: center; gap: 10px; justify-content: center; margin-bottom: 18px; font-family: ui-monospace, monospace; font-size: 12px; color: #cde1ee; }
+  .offset-row input[type=range] { flex: 1; max-width: 300px; accent-color: var(--drums); }
+  .offset-row output { width: 70px; text-align: right; color: var(--drums); font-weight: 700; }
+  .offset-hint { font-size: 10px; color: var(--muted); margin: -12px 0 16px; letter-spacing: 0.06em; }
   .cta {
     width: 100%; padding: 15px 24px; border-radius: 11px; border: none; cursor: pointer;
     background: linear-gradient(135deg, #00f0b5, #28c5ff); color: #021018;
@@ -145,23 +146,62 @@
   }
   .cta:hover { filter: brightness(1.1); transform: translateY(-1px); }
   .cta:disabled { opacity: 0.55; cursor: wait; }
-  .foot-note { font-size: 11px; color: var(--muted); margin-top: 16px; line-height: 1.5; }
-  .rank-big { font-size: 74px; font-weight: 900; color: var(--drums); text-shadow: 0 0 36px rgba(0,240,181,0.55); margin: 6px 0; }
+  .cta.ghost { background: rgba(255,255,255,0.05); color: var(--text); border: 1px solid rgba(255,255,255,0.18); margin-top: 10px; }
+  .load-wrap { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.08); overflow: hidden; margin-top: 12px; opacity: 0; transition: opacity 0.2s; }
+  .load-wrap.show { opacity: 1; }
+  .load-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--drums), var(--bass)); transition: width 0.12s linear; }
+  .load-txt { font-size: 11px; color: var(--muted); font-family: ui-monospace, monospace; margin-top: 6px; min-height: 14px; letter-spacing: 0.08em; }
+  .err-msg { display: none; margin-top: 10px; font-size: 12px; color: #ffd0d6; background: rgba(255, 84, 104, 0.12); border: 1px solid rgba(255, 84, 104, 0.45); border-radius: 8px; padding: 8px 10px; text-align: left; font-family: ui-monospace, monospace; }
+  .err-msg.show { display: block; }
+  .foot-note { font-size: 11px; color: var(--muted); margin-top: 14px; line-height: 1.5; }
+  .rank-big { font-size: 74px; font-weight: 900; color: var(--drums); text-shadow: 0 0 36px rgba(0,240,181,0.55); margin: 2px 0; line-height: 1.1; }
+  .auto-badge { display: none; margin: 8px auto 4px; padding: 5px 12px; border-radius: 6px; background: rgba(255,182,72,0.16); border: 1px solid var(--vocals); color: var(--vocals); font-size: 11px; font-weight: 800; letter-spacing: 0.24em; width: fit-content; }
+  .auto-badge.show { display: block; }
+  .best-line { font-size: 12px; color: var(--muted); font-family: ui-monospace, monospace; margin-bottom: 14px; letter-spacing: 0.08em; }
+  .best-line b { color: var(--vocals); }
+  .stem-acc { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+  .stem-acc div { border-radius: 8px; padding: 8px 4px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); }
+  .stem-acc b { display: block; font-family: ui-monospace, monospace; font-size: 15px; }
+  .stem-acc span { font-size: 9px; letter-spacing: 0.16em; color: var(--muted); }
+  .stem-acc i { display: block; height: 4px; border-radius: 2px; margin-top: 5px; background: currentColor; }
+  .countdown { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; pointer-events: none; opacity: 0; }
+  .countdown.show { opacity: 1; }
+  .countdown b { font-size: 120px; font-weight: 900; color: #fff; text-shadow: 0 0 40px var(--drums), 0 0 90px var(--bass); }
+  .countdown b.tick { animation: tick 0.62s ease-out; }
+  @keyframes tick { from { transform: scale(1.6); opacity: 0; } 30% { opacity: 1; } to { transform: scale(0.9); opacity: 0.85; } }
+
   @media (max-width: 780px) {
     .stem-rack { display: none; }
+    .coord-sub { display: none; }
+    .hud-top { top: 12px; left: 10px; right: 10px; }
+    .coord-badge { padding: 8px 10px; }
+    .coord-title { font-size: 10px; letter-spacing: 0.16em; }
+    .score-box { min-width: 0; padding: 8px 12px; }
+    .score-val { font-size: 22px; }
+    .score-meta { font-size: 10px; gap: 8px; }
+    .top-actions { top: 86px; bottom: auto; right: 10px; left: 10px; gap: 6px; }
+    .mini-btn { padding: 7px 9px; font-size: 10px; letter-spacing: 0.08em; }
+    .voice-banner { top: 128px; font-size: 9px; padding: 5px 10px; max-width: calc(100vw - 20px); overflow: hidden; text-overflow: ellipsis; }
+    .combo-center { top: 16.5%; }
     .pad { width: 68px; height: 56px; }
+    .pads { gap: 10px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
     h1 { font-size: 28px; }
+    .card { padding: 22px 18px; }
+    .specs { grid-template-columns: repeat(2, 1fr); }
+    .sub { font-size: 13px; }
   }
 </style>
 </head>
 <body>
 <div class="progress-wrap"><div class="progress-fill" id="progFill"></div></div>
+<canvas id="bg"></canvas>
 <canvas id="stage"></canvas>
 
 <div class="hud-top">
   <div class="coord-badge">
     <div class="coord-title">SONAR PULSE · NULL ISLAND</div>
     <div class="coord-sub" id="coordSub">00°00'00"N · 00°00'00"E · 120 BPM · F MINOR</div>
+    <span class="diff-tag" id="diffTag">NORMAL</span><span class="diff-tag auto" id="autoTag">AUTOPLAY</span>
   </div>
   <div class="score-box">
     <div class="score-val" id="scoreVal">000000</div>
@@ -179,13 +219,14 @@
   <div class="combo-lbl">HARMONIC LOCK</div>
   <div class="judge-txt" id="judgeTxt"></div>
 </div>
+<div class="milestone" id="milestone">50 COMBO</div>
 
 <div class="stem-rack">
   <div class="stem-hdr"><span>LIVE 4-STEM MIXER</span><span id="timeVal">0:00 / 2:58</span></div>
-  <div class="stem-row"><div class="stem-key" style="background:var(--drums)">D</div><div class="stem-name">DRUMS</div><div class="stem-bar-bg"><div class="stem-bar" id="bar0" style="background:var(--drums)"></div></div></div>
-  <div class="stem-row"><div class="stem-key" style="background:var(--bass)">F</div><div class="stem-name">BASS</div><div class="stem-bar-bg"><div class="stem-bar" id="bar1" style="background:var(--bass)"></div></div></div>
-  <div class="stem-row"><div class="stem-key" style="background:var(--other)">J</div><div class="stem-name">SYNTH</div><div class="stem-bar-bg"><div class="stem-bar" id="bar2" style="background:var(--other)"></div></div></div>
-  <div class="stem-row"><div class="stem-key" style="background:var(--vocals)">K</div><div class="stem-name">VOCALS</div><div class="stem-bar-bg"><div class="stem-bar" id="bar3" style="background:var(--vocals)"></div></div></div>
+  <div class="stem-row" id="row0"><div class="stem-key" style="background:var(--drums)">D</div><div class="stem-name">DRUMS</div><div class="stem-bar-bg"><div class="stem-bar" id="bar0" style="background:var(--drums)"></div></div><div class="duck-tag">DUCKED</div></div>
+  <div class="stem-row" id="row1"><div class="stem-key" style="background:var(--bass)">F</div><div class="stem-name">BASS</div><div class="stem-bar-bg"><div class="stem-bar" id="bar1" style="background:var(--bass)"></div></div><div class="duck-tag">DUCKED</div></div>
+  <div class="stem-row" id="row2"><div class="stem-key" style="background:var(--other)">J</div><div class="stem-name">SYNTH</div><div class="stem-bar-bg"><div class="stem-bar" id="bar2" style="background:var(--other)"></div></div><div class="duck-tag">DUCKED</div></div>
+  <div class="stem-row" id="row3"><div class="stem-key" style="background:var(--vocals)">K</div><div class="stem-name">VOCALS</div><div class="stem-bar-bg"><div class="stem-bar" id="bar3" style="background:var(--vocals)"></div></div><div class="duck-tag">DUCKED</div></div>
 </div>
 
 <div class="pads">
@@ -198,6 +239,8 @@
 <div class="top-actions">
   <button class="mini-btn" id="autoBtn">AUTOPLAY: OFF</button>
   <button class="mini-btn" id="restartBtn">RESTART</button>
+  <button class="mini-btn" id="pauseBtn">PAUSE</button>
+  <button class="mini-btn" id="offsetBtn">OFFSET</button>
 </div>
 
 <!-- Start Overlay -->
@@ -205,546 +248,1086 @@
   <div class="card">
     <div class="kicker">CHROMA AWARDS SEASON 2 · GAME: MUSIC &amp; RHYTHM</div>
     <h1>SONAR PULSE</h1>
-    <p class="sub">Pilot the autonomous oceanographic buoy at <b>0°N 0°E (Null Island)</b>. Hit incoming cymatic sonar waves on <b>D · F · J · K</b> (or tap pads) to lock all four live Lyria 3.5 audio stems. Miss a lane, and its stem physically ducks out of the live WebAudio mix.</p>
+    <p class="sub">Pilot the autonomous oceanographic buoy at <b>0°N 0°E (Null Island)</b>. Hit incoming cymatic sonar waves on <b>D · F · J · K</b>, or tap the pads or the 4 sonar rings, to lock all four live Lyria 3.5 stems. Miss a lane and its stem ducks out of the live WebAudio mix. Mashing is punished: a tap with no wave nearby is a <b>GHOST</b> and breaks your combo.</p>
     <div class="specs">
       <div class="spec"><b>120</b><span>BPM GRID</span></div>
       <div class="spec"><b>4 STEMS</b><span>LIVE WEBAUDIO</span></div>
-      <div class="spec"><b id="noteCountSpec">501</b><span>ONSET NOTES</span></div>
-      <div class="spec"><b>0°N 0°E</b><span>NULL ISLAND</span></div>
+      <div class="spec"><b id="noteCountSpec">501</b><span>NOTES</span></div>
+      <div class="spec"><b id="bestSpec">—</b><span>BEST SCORE</span></div>
+    </div>
+    <div class="row-lbl">DIFFICULTY</div>
+    <div class="mode-row" id="diffRow">
+      <button class="mode-btn" data-diff="easy">EASY<small>STRONG ONSETS · WIDE</small></button>
+      <button class="mode-btn sel" data-diff="normal">NORMAL<small>ALL NOTES · GRID</small></button>
+      <button class="mode-btn" data-diff="hard">HARD<small>+16TH DOUBLES · TIGHT</small></button>
     </div>
     <div class="mode-row">
-      <button class="mode-btn sel" data-mode="standard">STANDARD</button>
-      <button class="mode-btn" data-mode="focus">FOCUS (WIDE WINDOW)</button>
-      <button class="mode-btn" data-mode="demo">AUTOPLAY DEMO</button>
+      <button class="mode-btn" id="demoToggle">AUTOPLAY DEMO: OFF</button>
     </div>
+    <div class="row-lbl">AUDIO LATENCY OFFSET</div>
+    <div class="offset-row">
+      <span>-200</span><input type="range" id="offsetStart" class="offset-slider" min="-200" max="200" step="1" value="0" /><span>+200</span>
+      <output id="offsetStartOut">+0 ms</output>
+    </div>
+    <div class="offset-hint">Raise it if notes feel early, for example on Bluetooth headphones. Saved on this device.</div>
     <button class="cta" id="startBtn">INITIALIZE BUOY &amp; PLAY</button>
-    <div class="foot-note">Original 4-stem track composed in Google Flow Music (Lyria 3.5) · Tactical radio callouts &amp; hydrophone SFX synthesized with ElevenLabs · Built by Mevlana Yalcin</div>
+    <div class="load-wrap" id="loadWrap"><div class="load-fill" id="loadFill"></div></div>
+    <div class="load-txt" id="loadTxt"></div>
+    <div class="err-msg" id="errMsg"></div>
+    <div class="foot-note">Space to start · P / Esc to pause · WebGL2 GLSL ocean renderer · Original 4-stem track composed in Google Flow Music (Lyria 3.5) · Tactical radio callouts &amp; hydrophone SFX synthesized with ElevenLabs · Built by Mevlana Yalcin</div>
   </div>
 </div>
+
+<!-- Pause Overlay -->
+<div class="overlay hidden" id="pauseOverlay">
+  <div class="card">
+    <div class="kicker">AUDIO CLOCK SUSPENDED · BUOY HOLDING POSITION</div>
+    <h2>PAUSED</h2>
+    <div class="row-lbl">AUDIO LATENCY OFFSET</div>
+    <div class="offset-row">
+      <span>-200</span><input type="range" id="offsetPause" class="offset-slider" min="-200" max="200" step="1" value="0" /><span>+200</span>
+      <output id="offsetPauseOut">+0 ms</output>
+    </div>
+    <button class="cta" id="resumeBtn">RESUME (3-2-1)</button>
+    <button class="cta ghost" id="pauseRestartBtn">RESTART</button>
+    <button class="cta ghost" id="menuBtn">RETURN TO MENU</button>
+  </div>
+</div>
+<div class="countdown" id="countdown"><b id="countNum">3</b></div>
 
 <!-- Results Overlay -->
 <div class="overlay hidden" id="endOverlay">
   <div class="card">
     <div class="kicker">TRANSMISSION COMPLETE · NULL ISLAND MAPPED</div>
+    <div class="auto-badge" id="autoBadge">AUTOPLAY DEMO · NOT RANKED</div>
     <div class="rank-big" id="rankBig">S</div>
+    <div class="best-line" id="bestLine"></div>
     <div class="specs">
       <div class="spec"><b id="resScore">0</b><span>FINAL SCORE</span></div>
       <div class="spec"><b id="resAcc">100%</b><span>ACCURACY</span></div>
       <div class="spec"><b id="resCombo">0</b><span>MAX COMBO</span></div>
-      <div class="spec"><b id="resPerf">0</b><span>PERFECTS</span></div>
+      <div class="spec"><b id="resJudge">0/0/0</b><span>PERF/GOOD/MISS</span></div>
     </div>
+    <div class="stem-acc">
+      <div style="color:var(--drums)"><b id="sa0">—</b><span>DRUMS</span><i id="sab0"></i></div>
+      <div style="color:var(--bass)"><b id="sa1">—</b><span>BASS</span><i id="sab1"></i></div>
+      <div style="color:var(--other)"><b id="sa2">—</b><span>SYNTH</span><i id="sab2"></i></div>
+      <div style="color:var(--vocals)"><b id="sa3">—</b><span>VOCALS</span><i id="sab3"></i></div>
+    </div>
+    <div class="best-line" id="ghostLine"></div>
     <button class="cta" id="playAgainBtn">DEPLOY AGAIN</button>
+    <button class="cta ghost" id="endMenuBtn">RETURN TO MENU</button>
   </div>
 </div>
 
 <script>
 (() => {
-  const canvas = document.getElementById('stage');
-  const ctx = canvas.getContext('2d');
+  'use strict';
   const COLORS = ['#00f0b5', '#38c4ff', '#b882ff', '#ffb648'];
+  const COLORS_RGB = [[0, 240, 181], [56, 196, 255], [184, 130, 255], [255, 182, 72]];
   const KEYS = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3, ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3 };
   const STEMS = ['drums', 'bass', 'other', 'vocals'];
+  const SFX = ['vo_start', 'vo_combo', 'vo_overdrive', 'vo_miss', 'vo_complete', 'sfx_hydrophone'];
+  const SIXTEENTH = 0.125;          // 120 BPM
+  const LEAD = 1.65;                // seconds from horizon to hit ring
+  const GHOST_WIN = 0.35;
+  const DIFFS = {
+    easy:   { perf: 0.090, good: 0.170, label: 'EASY' },
+    normal: { perf: 0.072, good: 0.140, label: 'NORMAL' },
+    hard:   { perf: 0.050, good: 0.105, label: 'HARD' }
+  };
+  const LS = {
+    get(k, d) { try { const v = localStorage.getItem('sonarpulse.' + k); return v === null ? d : v; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('sonarpulse.' + k, String(v)); } catch (e) {} }
+  };
+  const params = new URLSearchParams(location.search);
+  const debugSeek = Math.max(0, parseFloat(params.get('seek') || '0') || 0);
+  const $ = id => document.getElementById(id);
 
+  /* ============================== WEBGL2 OCEAN ============================== */
+  const bgCanvas = $('bg');
+  const canvas = $('stage');
+  const ctx = canvas.getContext('2d');
+  const GLINFO = { version: 0, compiled: false, error: null, fallback: '2d' };
+
+  const FRAG_BODY = `
+uniform float uTime;
+uniform vec2  uResolution;
+uniform float uBass;
+uniform float uOverdrive;
+uniform float uMissShock;
+uniform float uLanePulse[4];
+uniform vec2  uLanePos[4];
+uniform vec3  uLaneCol[4];
+uniform float uHorizon;
+uniform float uBeat;
+uniform float uZoom;
+
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + 17.1; a *= 0.5; } return v; }
+// Animated caustic lattice (iterated domain-warp interference)
+float caustic(vec2 p, float t) {
+  vec2 i = p; float c = 1.0; const float inten = 0.005;
+  for (int n = 0; n < 4; n++) {
+    float tt = t * (1.0 - (3.5 / float(n + 1)));
+    i = p + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x));
+    c += 1.0 / length(vec2(p.x / (sin(i.x + tt) / inten), p.y / (cos(i.y + tt) / inten)));
+  }
+  c /= 4.0; c = 1.17 - pow(c, 1.4);
+  return clamp(pow(abs(c), 8.0), 0.0, 2.0);
+}
+
+void main() {
+  vec2 frag = gl_FragCoord.xy;
+  float shock = uMissShock;
+  // Miss glitch: horizontal tearing bands
+  float band = step(0.55, hash(vec2(floor(frag.y / 22.0), floor(uTime * 24.0))));
+  frag.x += shock * band * 26.0 * (hash(vec2(floor(frag.y / 5.0), floor(uTime * 40.0))) - 0.5);
+  vec2 C = vec2(uResolution.x * 0.5, uHorizon);
+  frag = C + (frag - C) / uZoom;
+  float y = frag.y - uHorizon;              // > 0 sky, < 0 ocean
+  float od = uOverdrive;
+  float px = uResolution.y / 800.0;         // resolution-independent pixel scale
+  vec3 glowA = mix(vec3(0.0, 0.94, 0.71), vec3(0.72, 0.36, 1.0), od * 0.55);
+  vec3 col;
+
+  if (y > 0.0) {
+    float t = clamp(y / max(1.0, uResolution.y - uHorizon), 0.0, 1.0);
+    col = mix(mix(vec3(0.03, 0.13, 0.16), vec3(0.10, 0.06, 0.20), od), vec3(0.006, 0.018, 0.04), pow(t, 0.55));
+    vec2 suv = frag / (3.2 * px);
+    vec2 cell = floor(suv / 24.0);
+    float h = hash(cell);
+    if (h > 0.86) {
+      vec2 sp = (cell + 0.5 + 0.35 * vec2(hash(cell + 3.1) - 0.5, hash(cell + 7.7) - 0.5)) * 24.0;
+      float d = length(suv - sp);
+      float tw = 0.45 + 0.55 * sin(uTime * (1.2 + h * 2.0) + h * 80.0);
+      col += vec3(0.75, 0.92, 1.0) * (1.0 - smoothstep(0.0, 1.6, d)) * tw * smoothstep(0.02, 0.25, t);
+    }
+    float aur = fbm(vec2(frag.x / (260.0 * px) + uTime * 0.04, t * 3.0 - uTime * 0.03));
+    col += glowA * 0.10 * smoothstep(0.45, 0.85, aur) * (1.0 - t) * (0.6 + uBass);
+  } else {
+    float d = max(-y, 0.5);
+    float depth = (uResolution.y * 0.42) / d;  // perspective world depth
+    vec2 w = vec2((frag.x - C.x) / d * 0.55, depth);
+    vec2 flow = vec2(w.x, w.y + uTime * 0.85);
+    float nearF = smoothstep(4.0 * px, 90.0 * px, d);
+    float waves = fbm(flow * vec2(1.6, 0.9) + vec2(0.0, uTime * 0.12));
+    vec3 deep = mix(vec3(0.010, 0.050, 0.075), vec3(0.030, 0.020, 0.085), od);
+    vec3 shallow = mix(vec3(0.020, 0.150, 0.190), vec3(0.120, 0.060, 0.220), od);
+    col = mix(shallow, deep, smoothstep(0.0, uHorizon * 0.9, d));
+    col += vec3(0.04, 0.16, 0.20) * (waves - 0.45) * nearF;
+    float ca = caustic(mod(flow * 1.1, 6.28318) - 250.0, uTime * 0.45 + 23.0);
+    col += mix(vec3(0.20, 0.85, 0.85), vec3(0.75, 0.45, 1.0), od) * ca * 0.22 * nearF * (0.35 + uBass * 1.4) * (1.0 - smoothstep(0.0, uHorizon * 1.1, d * 0.6));
+    // Buoy sonar rings (perspective ellipses) pumping with bass + beat
+    vec2 q = (frag - C) / vec2(1.0, 0.34);
+    float r = length(q) / uResolution.x;
+    float rings = pow(0.5 + 0.5 * sin(r * 46.0 - uTime * 5.0 - uBeat * 1.5), 14.0);
+    col += glowA * rings * exp(-r * 2.2) * (0.10 + uBass * 0.45 + uBeat * 0.08) * nearF;
+    // Specular sheen on wave crests
+    col += vec3(0.5, 0.9, 1.0) * pow(max(0.0, waves - 0.55), 3.0) * 1.6 * nearF;
+  }
+
+  // 4 lane sonar ripples + receptor glow
+  for (int i = 0; i < 4; i++) {
+    vec2 dp = (frag - uLanePos[i]) * vec2(1.0, 2.35);
+    float dist = length(dp);
+    float p = uLanePulse[i];
+    float R = (1.0 - p) * 260.0 * px + 14.0 * px;
+    float wdt = (5.0 + (1.0 - p) * 16.0) * px;
+    float e1 = (dist - R) / wdt, e2 = (dist - R * 0.6) / (wdt * 0.7);
+    float ring = exp(-e1 * e1) * p;
+    float ring2 = exp(-e2 * e2) * p * 0.5;
+    col += uLaneCol[i] * (ring + ring2) * 1.25;
+    col += uLaneCol[i] * exp(-dist / (70.0 * px)) * p * 0.7;
+    col += uLaneCol[i] * exp(-dist / (48.0 * px)) * 0.07;
+  }
+
+  // Depth bloom around the Null Island buoy + horizon haze
+  vec2 bq = (frag - (C + vec2(0.0, 16.0 * px))) * vec2(1.0, 1.25);
+  float bd = length(bq);
+  col += glowA * exp(-bd / ((55.0 + uBass * 110.0 + uBeat * 20.0) * px)) * (0.55 + uBass * 0.9);
+  col += glowA * 0.22 * exp(-bd / (240.0 * px)) * (0.25 + uBass);
+  col += mix(vec3(0.05, 0.28, 0.32), vec3(0.25, 0.10, 0.35), od) * exp(-abs(y) / (20.0 * px)) * (0.55 + uBass * 0.8);
+
+  // Overdrive palette shift
+  col = mix(col, vec3(col.r * 0.7 + col.b * 0.5, col.g * 1.05, col.b * 1.25 + col.g * 0.25), od * 0.5);
+  col += od * 0.025 * vec3(0.35, 0.05, 0.45);
+
+  // Miss shock: desaturate + red pulse
+  float lum = dot(col, vec3(0.299, 0.587, 0.114));
+  col = mix(col, vec3(lum) * vec3(1.55, 0.45, 0.5) + vec3(0.06, 0.0, 0.01), clamp(shock, 0.0, 1.0) * 0.8);
+
+  // Vignette, tonemap, dither
+  vec2 vv = gl_FragCoord.xy / uResolution - 0.5;
+  col *= 1.0 - dot(vv, vv) * 0.95;
+  col = 1.0 - exp(-col * 1.55);
+  col += (hash(gl_FragCoord.xy + fract(uTime)) - 0.5) / 255.0;
+  FRAG_OUT = vec4(col, 1.0);
+}`;
+
+  const gfx = (() => {
+    let gl = null, version = 0;
+    try { gl = bgCanvas.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: false, powerPreference: 'high-performance' }); if (gl) version = 2; } catch (e) {}
+    if (!gl) { try { gl = bgCanvas.getContext('webgl', { antialias: false, alpha: false }) || bgCanvas.getContext('experimental-webgl'); if (gl) version = 1; } catch (e) {} }
+    if (!gl) { GLINFO.error = 'WebGL unavailable'; return null; }
+    const vsSrc = version === 2
+      ? '#version 300 es\nin vec2 aPos; void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }'
+      : 'attribute vec2 aPos; void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }';
+    const fsSrc = version === 2
+      ? '#version 300 es\nprecision highp float;\nout vec4 fragColor;\n#define FRAG_OUT fragColor\n' + FRAG_BODY
+      : 'precision highp float;\n#define FRAG_OUT gl_FragColor\n' + FRAG_BODY;
+    function compile(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { const log = gl.getShaderInfoLog(s); gl.deleteShader(s); throw new Error('Shader compile failed: ' + log); }
+      return s;
+    }
+    let prog;
+    try {
+      prog = gl.createProgram();
+      gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
+      gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSrc));
+      gl.bindAttribLocation(prog, 0, 'aPos');
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('Program link failed: ' + gl.getProgramInfoLog(prog));
+    } catch (e) {
+      GLINFO.error = e.message; console.warn('[SONAR] WebGL shader unavailable, using 2D fallback:', e.message);
+      return null;
+    }
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.useProgram(prog);
+    const U = {};
+    ['uTime', 'uResolution', 'uBass', 'uOverdrive', 'uMissShock', 'uHorizon', 'uBeat', 'uZoom', 'uLanePulse', 'uLanePos', 'uLaneCol'].forEach(n => {
+      U[n] = gl.getUniformLocation(prog, n) || gl.getUniformLocation(prog, n + '[0]');
+    });
+    gl.uniform3fv(U.uLaneCol, new Float32Array(COLORS_RGB.flat().map(v => v / 255)));
+    GLINFO.version = version; GLINFO.compiled = true; GLINFO.fallback = null;
+    let lost = false;
+    bgCanvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; GLINFO.fallback = '2d'; });
+    let scale = 1;
+    const lanePos = new Float32Array(8), lanePulse = new Float32Array(4);
+    return {
+      gl, version,
+      get active() { return !lost; },
+      resize(W, H) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        scale = dpr * (W * H * dpr * dpr > 2.2e6 ? 0.7 : 1);
+        bgCanvas.width = Math.max(1, Math.round(W * scale)); bgCanvas.height = Math.max(1, Math.round(H * scale));
+        gl.viewport(0, 0, bgCanvas.width, bgCanvas.height);
+      },
+      draw(s) {
+        if (lost) return;
+        const h = bgCanvas.height;
+        for (let l = 0; l < 4; l++) { lanePos[l * 2] = s.lanes[l].x * scale; lanePos[l * 2 + 1] = h - s.lanes[l].y * scale; lanePulse[l] = s.pulse[l]; }
+        gl.uniform1f(U.uTime, s.time);
+        gl.uniform2f(U.uResolution, bgCanvas.width, h);
+        gl.uniform1f(U.uBass, s.bass);
+        gl.uniform1f(U.uOverdrive, s.overdrive);
+        gl.uniform1f(U.uMissShock, s.shock);
+        gl.uniform1f(U.uHorizon, h - s.horizon * scale);
+        gl.uniform1f(U.uBeat, s.beat);
+        gl.uniform1f(U.uZoom, s.zoom);
+        gl.uniform1fv(U.uLanePulse, lanePulse);
+        gl.uniform2fv(U.uLanePos, lanePos);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+    };
+  })();
+  if (!gfx) bgCanvas.style.display = 'none';
+
+  /* ============================== LAYOUT ============================== */
   let W = 0, H = 0, DPR = 1;
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
     W = window.innerWidth; H = window.innerHeight;
-    canvas.width = W * DPR; canvas.height = H * DPR;
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    if (gfx) gfx.resize(W, H);
   }
   window.addEventListener('resize', resize);
   resize();
 
-  let beatmap = null;
-  let audioCtx = null;
-  let analyser = null, freqData = null;
+  function hitY() { return H - (W <= 780 ? 132 : 122); }
+  function getLaneX(lane, progress) {
+    const cx = W * 0.5, horizonY = H * 0.36, hy = hitY();
+    const laneOffset = lane - 1.5;
+    const spreadTop = Math.min(W * 0.14, 150), spreadBot = Math.min(W * 0.48, 430);
+    const xTop = cx + laneOffset * (spreadTop * 0.52), xBot = cx + laneOffset * (spreadBot * 0.52);
+    const z = Math.pow(Math.max(0, Math.min(1.18, progress)), 1.65);
+    return { x: xTop + (xBot - xTop) * z, y: horizonY + (hitY() - horizonY) * z, scale: 0.25 + z * 0.92 };
+  }
+
+  // Pre-rendered radial glow sprites (cheap per-note glow, no canvas blur filters)
+  const glowSprites = COLORS_RGB.map(([r, g, b]) => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d');
+    const grd = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grd.addColorStop(0, `rgba(${r},${g},${b},0.85)`);
+    grd.addColorStop(0.35, `rgba(${r},${g},${b},0.32)`);
+    grd.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    x.fillStyle = grd; x.fillRect(0, 0, 128, 128);
+    return c;
+  });
+
+  /* ============================== STATE ============================== */
+  let rawMap = null;
+  let audioCtx = null, analyser = null, freqData = null, musicBus = null, fadeGain = null, compressor = null, sfxBus = null;
   let stemBuffers = {}, voBuffers = {};
-  let stemSources = [], stemGains = [], stemDuckUntil = [0, 0, 0, 0];
-  let mode = 'standard', autoplay = false;
-  let playing = false, finished = false, startTime = 0, songTime = 0;
+  let stemSources = [], stemGains = [], stemDuckUntil = [0, 0, 0, 0], stemDucked = [false, false, false, false];
+  let difficulty = LS.get('difficulty', 'normal'); if (!DIFFS[difficulty]) difficulty = 'normal';
+  let autoplay = false, autoplayUsed = false;
+  let userOffset = Math.max(-200, Math.min(200, parseInt(LS.get('offset', '0'), 10) || 0)) / 1000;
+  let playing = false, paused = false, counting = false, finished = false, fading = false, starting = false;
+  let pausedByHidden = false, startTime = 0, songTime = 0, endAt = 0, runId = 0;
+  let notesState = [], head = 0, chartCache = {};
+  let score = 0, combo = 0, maxCombo = 0, perfects = 0, goods = 0, misses = 0, ghosts = 0, weightSum = 0;
+  let laneStats = [0, 1, 2, 3].map(() => ({ w: 0, n: 0 }));
+  let overdrive = false, voicedCombo15 = false, voicedOverdrive = false, lastMissVo = -10, lastMilestone = 0;
+  let laneFlash = [0, 0, 0, 0], lanePulse = [0, 0, 0, 0], shockwaves = [], particles = [];
+  let odSmooth = 0, missShock = 0, shake = 0, beatPulse = 0, bassSmooth = 0.15, midSmooth = 0.15, gridPhase = 0;
+  let tIdle = 0, lastFrame = performance.now();
 
-  let notesState = [];
-  let score = 0, combo = 0, maxCombo = 0, hits = 0, misses = 0, perfects = 0;
-  let overdrive = false, voicedCombo15 = false, voicedOverdrive = false, lastMissVo = -10;
-  let laneFlash = [0, 0, 0, 0], shockwaves = [], particles = [], stars = [];
+  const scoreVal = $('scoreVal'), accVal = $('accVal'), multVal = $('multVal');
+  const comboCenter = $('comboCenter'), comboNum = $('comboNum'), judgeTxt = $('judgeTxt');
+  const voiceBanner = $('voiceBanner'), progFill = $('progFill'), timeVal = $('timeVal');
+  const startOverlay = $('startOverlay'), endOverlay = $('endOverlay'), pauseOverlay = $('pauseOverlay');
+  const startBtn = $('startBtn'), autoBtn = $('autoBtn'), pauseBtn = $('pauseBtn'), demoToggle = $('demoToggle');
+  const loadWrap = $('loadWrap'), loadFill = $('loadFill'), loadTxt = $('loadTxt'), errMsg = $('errMsg');
+  const countdownEl = $('countdown'), countNum = $('countNum'), milestoneEl = $('milestone');
+  const pads = [...document.querySelectorAll('.pad')];
+  const rows = [0, 1, 2, 3].map(l => $('row' + l));
+  const bars = [0, 1, 2, 3].map(l => $('bar' + l));
 
-  for (let i = 0; i < 110; i++) {
-    stars.push({ x: Math.random(), y: Math.random() * 0.44, r: Math.random() * 1.4 + 0.3, p: Math.random() * 6.28 });
+  /* ============================== SETTINGS UI ============================== */
+  function bestKey(d) { return 'best.' + d; }
+  function refreshBest() {
+    const b = parseInt(LS.get(bestKey(difficulty), '0'), 10) || 0;
+    $('bestSpec').textContent = b ? b.toLocaleString() : '—';
+    if (rawMap) $('noteCountSpec').textContent = buildChart(difficulty).length;
+  }
+  function setDifficulty(d) {
+    difficulty = d; LS.set('difficulty', d);
+    document.querySelectorAll('#diffRow .mode-btn').forEach(b => b.classList.toggle('sel', b.dataset.diff === d));
+    $('diffTag').textContent = DIFFS[d].label;
+    refreshBest();
+  }
+  document.querySelectorAll('#diffRow .mode-btn').forEach(btn => btn.addEventListener('click', () => setDifficulty(btn.dataset.diff)));
+
+  function setAutoplay(on) {
+    autoplay = on;
+    if (on && playing) autoplayUsed = true;
+    autoBtn.textContent = 'AUTOPLAY: ' + (on ? 'ON' : 'OFF');
+    autoBtn.classList.toggle('on', on);
+    demoToggle.textContent = 'AUTOPLAY DEMO: ' + (on ? 'ON' : 'OFF');
+    demoToggle.classList.toggle('sel', on);
+    $('autoTag').classList.toggle('show', on || (playing && autoplayUsed));
+  }
+  autoBtn.addEventListener('click', e => { setAutoplay(!autoplay); e.currentTarget.blur(); });
+  demoToggle.addEventListener('click', () => setAutoplay(!autoplay));
+
+  function setOffset(ms) {
+    ms = Math.max(-200, Math.min(200, Math.round(ms)));
+    userOffset = ms / 1000; LS.set('offset', ms);
+    const txt = (ms >= 0 ? '+' : '') + ms + ' ms';
+    document.querySelectorAll('.offset-slider').forEach(s => { if (+s.value !== ms) s.value = ms; });
+    $('offsetStartOut').textContent = txt; $('offsetPauseOut').textContent = txt;
+    $('offsetBtn').textContent = 'OFFSET ' + txt.replace(' ms', '');
+  }
+  document.querySelectorAll('.offset-slider').forEach(s => s.addEventListener('input', () => setOffset(+s.value)));
+  setOffset(userOffset * 1000);
+  setDifficulty(difficulty);
+  setAutoplay(false);
+
+  /* ============================== CHART BUILDER ============================== */
+  function estimateGridPhase(notes) {
+    let best = 0, bestCount = -1;
+    for (let ph = 0; ph < 125; ph++) {
+      let c = 0; const p = ph / 1000;
+      for (const n of notes) { const r = (((n.t - p) % SIXTEENTH) + SIXTEENTH) % SIXTEENTH; if (Math.min(r, SIXTEENTH - r) < 0.02) c++; }
+      if (c > bestCount) { bestCount = c; best = p; }
+    }
+    return best;
+  }
+  function snap(t, within) {
+    const k = Math.round((t - gridPhase) / SIXTEENTH), g = gridPhase + k * SIXTEENTH;
+    return Math.abs(g - t) <= within ? +g.toFixed(4) : t;
+  }
+  function buildChart(d) {
+    if (chartCache[d]) return chartCache[d];
+    let notes = rawMap.notes.map(n => ({ t: n.t, lane: n.lane, stem: n.stem, power: n.power || 1 }));
+    notes = notes.map(n => ({ ...n, t: snap(n.t, 0.028) }));      // NORMAL+: gentle 16th grid snap within 28 ms
+    if (d === 'easy') {
+      notes = rawMap.notes.filter(n => (n.power || 1) >= 1.0).map(n => ({ t: snap(n.t, 0.028), lane: n.lane, stem: n.stem, power: n.power || 1 }));
+      // Thin out: no chords, and keep same-lane gaps at least 0.55 s
+      const out = [], lastLane = [-9, -9, -9, -9]; let lastT = -9;
+      for (const n of notes) {
+        if (n.t - lastT < 0.03) continue;
+        if (n.t - lastLane[n.lane] < 0.55) continue;
+        out.push(n); lastT = n.t; lastLane[n.lane] = n.t;
+      }
+      notes = out;
+    } else if (d === 'hard') {
+      // Accented 16th doubles on high-power drum/bass transients that sit on the 8th grid
+      const extra = [];
+      const sorted = [...notes].sort((a, b) => a.t - b.t);
+      for (let i = 0; i < sorted.length; i++) {
+        const n = sorted[i];
+        if (n.lane > 1 || n.power < 1.45) continue;
+        const k = Math.round((n.t - gridPhase) / SIXTEENTH);
+        if (Math.abs(gridPhase + k * SIXTEENTH - n.t) > 0.001 || (k % 2) !== 0) continue;
+        const td = +(n.t + SIXTEENTH).toFixed(4);
+        let ok = true;
+        for (let j = i + 1; j < sorted.length && sorted[j].t < n.t + 0.4; j++) {
+          const m = sorted[j];
+          if (m.lane === n.lane && m.t - n.t < 0.37) { ok = false; break; }
+          if (Math.abs(m.t - td) < 0.04) { ok = false; break; }
+        }
+        if (ok) extra.push({ t: td, lane: n.lane, stem: n.stem, power: n.power * 0.8, dbl: true });
+      }
+      notes = notes.concat(extra);
+    }
+    notes.sort((a, b) => a.t - b.t || a.lane - b.lane);
+    // Dedupe same-lane collisions created by snapping
+    const clean = []; const lastLane = [-9, -9, -9, -9];
+    for (const n of notes) { if (n.t - lastLane[n.lane] < 0.1) continue; clean.push(n); lastLane[n.lane] = n.t; }
+    // Chord pairs: notes on different lanes within 25 ms
+    for (let i = 0; i < clean.length; i++) {
+      for (let j = i + 1; j < clean.length && clean[j].t - clean[i].t <= 0.025; j++) {
+        if (clean[j].lane !== clean[i].lane && clean[i].chord === undefined && clean[j].chord === undefined) { clean[i].chord = j; clean[j].chord = i; }
+      }
+    }
+    chartCache[d] = clean;
+    return clean;
   }
 
-  // UI refs
-  const scoreVal = document.getElementById('scoreVal');
-  const accVal = document.getElementById('accVal');
-  const multVal = document.getElementById('multVal');
-  const comboCenter = document.getElementById('comboCenter');
-  const comboNum = document.getElementById('comboNum');
-  const judgeTxt = document.getElementById('judgeTxt');
-  const voiceBanner = document.getElementById('voiceBanner');
-  const progFill = document.getElementById('progFill');
-  const timeVal = document.getElementById('timeVal');
-  const startOverlay = document.getElementById('startOverlay');
-  const endOverlay = document.getElementById('endOverlay');
-  const startBtn = document.getElementById('startBtn');
-  const autoBtn = document.getElementById('autoBtn');
-
-  document.querySelectorAll('.mode-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('sel'));
-      btn.classList.add('sel');
-      mode = btn.dataset.mode;
-      autoplay = (mode === 'demo');
-      autoBtn.textContent = 'AUTOPLAY: ' + (autoplay ? 'ON' : 'OFF');
-      autoBtn.classList.toggle('on', autoplay);
+  /* ============================== ASSET LOADING ============================== */
+  // Prefetch the compressed bytes on page load; decode only after the user's click.
+  const ASSETS = [...STEMS.map(s => ({ name: s, url: `audio/${s}.mp3`, stem: true, size: 2138632 })), ...SFX.map(s => ({ name: s, url: `audio/${s}.mp3`, stem: false, size: 70000 }))];
+  const progress = { loaded: 0, total: ASSETS.reduce((a, b) => a + b.size, 0), perAsset: {} };
+  let prefetchPromise = null;
+  async function fetchBytes(asset) {
+    const r = await fetch(asset.url);
+    if (!r.ok) throw new Error(`${asset.url} → HTTP ${r.status}`);
+    const len = +r.headers.get('content-length') || asset.size;
+    if (len !== asset.size) { progress.total += len - asset.size; asset.size = len; }
+    if (!r.body || !r.body.getReader) { const ab = await r.arrayBuffer(); progress.perAsset[asset.name] = ab.byteLength; return ab; }
+    const reader = r.body.getReader(); const chunks = []; let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value); got += value.byteLength; progress.perAsset[asset.name] = got; updateLoad();
+    }
+    const out = new Uint8Array(got); let o = 0; for (const c of chunks) { out.set(c, o); o += c.byteLength; }
+    return out.buffer;
+  }
+  function prefetchAll() {
+    if (!prefetchPromise) {
+      progress.perAsset = {};
+      const mapP = fetch('beatmap.json').then(r => { if (!r.ok) throw new Error('beatmap.json → HTTP ' + r.status); return r.json(); });
+      const bytesP = Promise.all(ASSETS.map(a => fetchBytes(a).then(ab => [a, ab], err => { if (a.stem) throw err; return [a, null]; })));
+      prefetchPromise = Promise.all([mapP, bytesP]);
+      prefetchPromise.catch(() => { prefetchPromise = null; });
+    }
+    return prefetchPromise;
+  }
+  let decodeDone = 0, loadVisible = false;
+  function updateLoad() {
+    if (!loadVisible) return;
+    const dl = Object.values(progress.perAsset).reduce((a, b) => a + b, 0) / progress.total;
+    const pct = Math.round(Math.min(1, dl) * 80 + (decodeDone / ASSETS.length) * 20);
+    loadFill.style.width = pct + '%';
+    loadTxt.textContent = pct < 80 ? `DOWNLOADING 4 LYRIA STEMS · ${pct}%` : pct < 100 ? `DECODING AUDIO · ${pct}%` : 'READY · 100%';
+    startBtn.textContent = `LOADING ${pct}%`;
+  }
+  function decode(ab) {
+    return new Promise((res, rej) => {
+      const p = audioCtx.decodeAudioData(ab, res, rej);
+      if (p && p.then) p.then(res, rej);
     });
-  });
-
-  autoBtn.addEventListener('click', () => {
-    autoplay = !autoplay;
-    autoBtn.textContent = 'AUTOPLAY: ' + (autoplay ? 'ON' : 'OFF');
-    autoBtn.classList.toggle('on', autoplay);
-  });
-
-  function showVoiceBanner(text) {
-    voiceBanner.textContent = text;
-    voiceBanner.classList.add('show');
-    clearTimeout(voiceBanner._t);
-    voiceBanner._t = setTimeout(() => voiceBanner.classList.remove('show'), 3600);
   }
+  function ensureAudioContext() {
+    // Must run synchronously inside the user gesture (iOS Safari)
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) throw new Error('Web Audio is not supported in this browser.');
+      audioCtx = new AC({ latencyHint: 'interactive' });
+      compressor = audioCtx.createDynamicsCompressor();
+      compressor.threshold.value = -6; compressor.knee.value = 4; compressor.ratio.value = 12;
+      compressor.attack.value = 0.003; compressor.release.value = 0.2;
+      compressor.connect(audioCtx.destination);
+      musicBus = audioCtx.createGain(); musicBus.gain.value = 0.84;
+      analyser = audioCtx.createAnalyser(); analyser.fftSize = 1024; analyser.smoothingTimeConstant = 0.6;
+      freqData = new Uint8Array(analyser.frequencyBinCount);
+      fadeGain = audioCtx.createGain();
+      musicBus.connect(analyser); analyser.connect(fadeGain); fadeGain.connect(compressor);
+      sfxBus = audioCtx.createGain(); sfxBus.gain.value = 0.9; sfxBus.connect(compressor);
+    }
+    if (audioCtx.state !== 'running') { try { audioCtx.resume(); } catch (e) {} }
+  }
+  async function loadAllAssets() {
+    if (stemBuffers.drums && rawMap) return;
+    loadVisible = true; loadWrap.classList.add('show'); decodeDone = 0; updateLoad();
+    const [map, list] = await prefetchAll();
+    if (!rawMap) {
+      if (!map || !Array.isArray(map.notes) || !map.notes.length) throw new Error('beatmap.json is empty or malformed.');
+      rawMap = map; gridPhase = estimateGridPhase(rawMap.notes); chartCache = {};
+    }
+    await Promise.all(list.map(async ([a, ab]) => {
+      if (!ab) { decodeDone++; return; }
+      if (a.stem && stemBuffers[a.name]) { decodeDone++; return; }
+      try {
+        const buf = await decode(ab);
+        if (a.stem) stemBuffers[a.name] = buf; else voBuffers[a.name] = buf;
+      } catch (e) {
+        if (a.stem) { prefetchPromise = null; throw new Error(`Could not decode ${a.url}`); }
+      }
+      decodeDone++; updateLoad();
+    }));
+    updateLoad();
+    loadVisible = false;
+    setTimeout(() => loadWrap.classList.remove('show'), 400);
+    refreshBest();
+  }
+  prefetchAll().then(([map]) => {
+    if (!rawMap && map && map.notes) { rawMap = map; gridPhase = estimateGridPhase(rawMap.notes); refreshBest(); }
+  }).catch(() => {});
 
-  function playVoice(name, caption) {
-    if (!audioCtx || !voBuffers[name]) return;
+  /* ============================== AUDIO FX ============================== */
+  function showVoiceBanner(text) {
+    voiceBanner.textContent = text; voiceBanner.classList.add('show');
+    clearTimeout(voiceBanner._t); voiceBanner._t = setTimeout(() => voiceBanner.classList.remove('show'), 3600);
+  }
+  function playVoice(name, caption, opts = {}) {
+    if (!audioCtx || !voBuffers[name]) { if (caption) showVoiceBanner(caption); return; }
     try {
-      const src = audioCtx.createBufferSource();
-      src.buffer = voBuffers[name];
-      const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 340;
-      const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3400;
-      const g = audioCtx.createGain(); g.gain.value = 0.85;
-      src.connect(hp); hp.connect(lp); lp.connect(g); g.connect(audioCtx.destination);
-      src.start();
+      const src = audioCtx.createBufferSource(); src.buffer = voBuffers[name];
+      const g = audioCtx.createGain(); g.gain.value = opts.gain ?? 0.85;
+      if (opts.radio !== false) {
+        const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 340;
+        const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3400;
+        src.connect(hp); hp.connect(lp); lp.connect(g);
+      } else src.connect(g);
+      g.connect(sfxBus); src.start();
       if (caption) showVoiceBanner(caption);
     } catch (e) {}
   }
-
+  function playHydrophone() { playVoice('sfx_hydrophone', null, { gain: 0.32, radio: false }); }
   function playSonarPing(lane, perfect) {
     if (!audioCtx) return;
     const now = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    const freqs = [261.63, 311.13, 392.00, 523.25]; // F-minor pentatonic harmonics
+    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+    const freqs = [261.63, 311.13, 392.00, 523.25];
     osc.type = perfect ? 'sine' : 'triangle';
     osc.frequency.setValueAtTime(freqs[lane] * (perfect ? 2 : 1), now);
     osc.frequency.exponentialRampToValueAtTime(freqs[lane] * 0.5, now + 0.14);
-    g.gain.setValueAtTime(0.09, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-    osc.connect(g); g.connect(audioCtx.destination);
-    osc.start(now); osc.stop(now + 0.16);
+    g.gain.setValueAtTime(0.08, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    osc.connect(g); g.connect(sfxBus); osc.start(now); osc.stop(now + 0.16);
   }
-
-  async function loadAllAssets() {
-    if (!beatmap) {
-      const r = await fetch('beatmap.json');
-      beatmap = await r.json();
-      document.getElementById('noteCountSpec').textContent = beatmap.totalNotes;
-    }
-    if (!audioCtx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      audioCtx = new AC();
-      analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 256;
-      freqData = new Uint8Array(analyser.frequencyBinCount);
-    }
-    if (audioCtx.state === 'suspended') await audioCtx.resume();
-    if (!stemBuffers.drums) {
-      startBtn.textContent = 'LOADING 4 LYRIA STEMS & ELEVENLABS AUDIO...';
-      const loads = [
-        ...STEMS.map(async s => {
-          const ab = await (await fetch(`audio/${s}.mp3`)).arrayBuffer();
-          stemBuffers[s] = await audioCtx.decodeAudioData(ab);
-        }),
-        ...['vo_start', 'vo_combo', 'vo_overdrive', 'vo_miss', 'vo_complete', 'sfx_hydrophone'].map(async v => {
-          try {
-            const ab = await (await fetch(`audio/${v}.mp3`)).arrayBuffer();
-            voBuffers[v] = await audioCtx.decodeAudioData(ab);
-          } catch (e) {}
-        })
-      ];
-      await Promise.all(loads);
-    }
-  }
-
   function stopStems() {
-    stemSources.forEach(s => { try { s.stop(); } catch (e) {} });
-    stemSources = [];
-    stemGains = [];
+    stemSources.forEach(s => { try { s.onended = null; s.stop(); } catch (e) {} });
+    stemSources = []; stemGains.forEach(g => { try { g.disconnect(); } catch (e) {} }); stemGains = [];
   }
 
-  async function startGame() {
+  /* ============================== GAME FLOW ============================== */
+  function showError(msg) {
+    errMsg.textContent = '⚠ ' + msg + ' Check your connection and try again.';
+    errMsg.classList.add('show');
+  }
+  function resetRun() {
+    score = 0; combo = 0; maxCombo = 0; perfects = 0; goods = 0; misses = 0; ghosts = 0; weightSum = 0;
+    laneStats = [0, 1, 2, 3].map(() => ({ w: 0, n: 0 }));
+    overdrive = false; voicedCombo15 = false; voicedOverdrive = false; lastMissVo = -10; lastMilestone = 0;
+    finished = false; fading = false; paused = false; counting = false; pausedByHidden = false;
+    stemDuckUntil = [0, 0, 0, 0]; stemDucked = [false, false, false, false];
+    shockwaves = []; particles = []; laneFlash = [0, 0, 0, 0]; lanePulse = [0, 0, 0, 0]; missShock = 0; shake = 0;
+    rows.forEach(r => r.classList.remove('ducked')); pads.forEach(p => p.classList.remove('ducked'));
+    comboCenter.classList.remove('show'); judgeTxt.textContent = '';
+  }
+
+  function startGame() {
+    if (starting) return;
+    // Synchronous part of the user gesture: create + resume the AudioContext BEFORE any await.
+    try { ensureAudioContext(); } catch (e) { showError(e.message); return; }
+    starting = true;
+    errMsg.classList.remove('show');
     startBtn.disabled = true;
-    await loadAllAssets();
-    stopStems();
-    score = 0; combo = 0; maxCombo = 0; hits = 0; misses = 0; perfects = 0;
-    overdrive = false; voicedCombo15 = false; voicedOverdrive = false; lastMissVo = -10;
-    finished = false;
-    stemDuckUntil = [0, 0, 0, 0];
-    shockwaves = []; particles = [];
-    notesState = beatmap.notes.map(n => ({ ...n, hit: false, missed: false }));
+    clearTimeout(countTimer); countdownEl.classList.remove('show');
+    const myRun = ++runId;
+    (async () => {
+      try {
+        await loadAllAssets();
+        if (myRun !== runId) return;
+        stopStems();
+        resetRun();
+        const chart = buildChart(difficulty);
+        notesState = chart.map(n => ({ ...n, hit: false, missed: false, judged: false }));
+        head = 0;
+        if (debugSeek > 0) notesState.forEach(n => { if (n.t < debugSeek + 0.5) { n.hit = true; n.skipped = true; } });
+        const lastNote = chart.length ? chart[chart.length - 1].t : rawMap.duration - 3;
+        endAt = Math.min(lastNote + 2.5, (rawMap.duration || 178) - 0.05);
 
-    const masterGain = audioCtx.createGain();
-    masterGain.gain.value = 0.92;
-    masterGain.connect(analyser);
-    analyser.connect(audioCtx.destination);
-
-    const t0 = audioCtx.currentTime + 0.15;
-    STEMS.forEach((s, idx) => {
-      const src = audioCtx.createBufferSource();
-      src.buffer = stemBuffers[s];
-      const g = audioCtx.createGain();
-      g.gain.setValueAtTime(1.0, t0);
-      src.connect(g); g.connect(masterGain);
-      src.start(t0);
-      stemSources.push(src);
-      stemGains.push(g);
-    });
-
-    startTime = t0;
-    playing = true;
-    startOverlay.classList.add('hidden');
-    endOverlay.classList.add('hidden');
-    startBtn.disabled = false;
-    startBtn.textContent = 'INITIALIZE BUOY & PLAY';
-    playVoice('vo_start', 'BUOY 00 ONLINE · LOCK ONTO THE SONAR PULSE');
-  }
-
-  function triggerLane(lane, isAuto = false) {
-    laneFlash[lane] = 1.0;
-    const pad = document.querySelector(`.pad[data-lane="${lane}"]`);
-    if (pad) { pad.classList.add('active'); setTimeout(() => pad.classList.remove('active'), 110); }
-    if (!playing) return;
-
-    const perfWin = mode === 'focus' ? 0.095 : 0.072;
-    const goodWin = mode === 'focus' ? 0.185 : 0.145;
-    let best = null, bestDist = 999;
-    for (let i = 0; i < notesState.length; i++) {
-      const n = notesState[i];
-      if (n.hit || n.missed || n.lane !== lane) continue;
-      const d = Math.abs(n.t - songTime);
-      if (d < goodWin && d < bestDist) { best = n; bestDist = d; }
-      if (n.t > songTime + goodWin) break;
-    }
-
-    if (best) {
-      best.hit = true;
-      const isPerf = isAuto || bestDist <= perfWin;
-      hits++;
-      if (isPerf) perfects++;
-      combo++;
-      if (combo > maxCombo) maxCombo = combo;
-      const mult = Math.min(8, 1 + Math.floor(combo / 10));
-      score += (isPerf ? 300 : 150) * mult;
-      overdrive = combo >= 30;
-
-      // Restore stem gain smoothly to 1.0!
-      stemDuckUntil[lane] = 0;
-      if (stemGains[lane]) {
-        stemGains[lane].gain.setTargetAtTime(1.0, audioCtx.currentTime, 0.04);
+        fadeGain.gain.cancelScheduledValues(audioCtx.currentTime);
+        fadeGain.gain.setValueAtTime(1, audioCtx.currentTime);
+        const t0 = audioCtx.currentTime + 0.15;
+        STEMS.forEach(s => {
+          const src = audioCtx.createBufferSource(); src.buffer = stemBuffers[s];
+          const g = audioCtx.createGain(); g.gain.setValueAtTime(1.0, t0);
+          src.connect(g); g.connect(musicBus); src.start(t0, debugSeek);
+          stemSources.push(src); stemGains.push(g);
+        });
+        // Fade the music out over the final second so the run ends at lastNote + 2.5 s
+        fadeGain.gain.setValueAtTime(1, t0 + (endAt - debugSeek) - 1.0);
+        fadeGain.gain.linearRampToValueAtTime(0.0001, t0 + (endAt - debugSeek));
+        startTime = t0 - debugSeek;
+        songTime = debugSeek - 0.15;
+        playing = true;
+        autoplayUsed = autoplay;
+        $('autoTag').classList.toggle('show', autoplay);
+        $('diffTag').textContent = DIFFS[difficulty].label;
+        pauseBtn.textContent = 'PAUSE';
+        startOverlay.classList.add('hidden'); endOverlay.classList.add('hidden'); pauseOverlay.classList.add('hidden');
+        if (audioCtx.state !== 'running') await audioCtx.resume();
+        playVoice('vo_start', 'BUOY 00 ONLINE · LOCK ONTO THE SONAR PULSE');
+        playHydrophone();
+      } catch (e) {
+        console.warn('[SONAR] start failed:', e);
+        playing = false;
+        startOverlay.classList.remove('hidden');
+        showError(e && e.message ? e.message : 'Failed to load audio.');
+        startBtn.textContent = 'RETRY · INITIALIZE BUOY';
+        loadVisible = false; loadWrap.classList.remove('show');
+      } finally {
+        starting = false;
+        startBtn.disabled = false;
+        if (playing) startBtn.textContent = 'INITIALIZE BUOY & PLAY';
       }
+    })();
+  }
 
-      if (!isAuto) playSonarPing(lane, isPerf);
-      showJudge(isPerf ? 'PERFECT' : 'LOCKED', COLORS[lane]);
-      spawnHitFX(lane, isPerf);
+  function songNow() { return audioCtx ? audioCtx.currentTime - startTime - userOffset : 0; }
+  function eventSongTime(e) {
+    const now = songNow();
+    if (!e || typeof e.timeStamp !== 'number' || e.timeStamp <= 0) return now;
+    const lag = (performance.now() - e.timeStamp) / 1000;
+    return now - Math.max(0, Math.min(0.1, lag));
+  }
 
-      if (combo >= 15 && !voicedCombo15) {
-        voicedCombo15 = true;
-        playVoice('vo_combo', 'HARMONIC LOCK ENGAGED · 4-STEM RESONANCE RISING');
-      } else if (combo >= 35 && !voicedOverdrive) {
-        voicedOverdrive = true;
-        playVoice('vo_overdrive', 'OVERDRIVE ACTIVE · ABYSSAL CYMATICS AT PEAK');
+  function pauseGame(byHidden = false) {
+    if (!playing || finished) return;
+    if (counting) { clearTimeout(countTimer); counting = false; countdownEl.classList.remove('show'); }
+    if (!paused) { paused = true; audioCtx.suspend(); }
+    pausedByHidden = byHidden;
+    pauseBtn.textContent = 'RESUME';
+    pauseOverlay.classList.remove('hidden');
+  }
+  let countTimer = 0;
+  function resumeWithCountdown() {
+    if (!playing || !paused || counting) return;
+    pauseOverlay.classList.add('hidden');
+    counting = true;
+    let n = 3;
+    const step = () => {
+      if (!counting) return;
+      if (n === 0) {
+        counting = false; paused = false; countdownEl.classList.remove('show');
+        pauseBtn.textContent = 'PAUSE';
+        audioCtx.resume();
+        return;
       }
-    }
-  }
-
-  function showJudge(text, color) {
-    judgeTxt.textContent = text;
-    judgeTxt.style.color = color;
-    comboNum.textContent = combo;
-    comboCenter.classList.toggle('show', combo > 0 || text === 'DRIFT');
-  }
-
-  function getLaneX(lane, progress) {
-    // 3D perspective ocean highway converging toward horizon buoy
-    const cx = W * 0.5;
-    const horizonY = H * 0.36;
-    const hitY = H - 122;
-    const laneOffset = (lane - 1.5);
-    const spreadTop = Math.min(W * 0.14, 150);
-    const spreadBot = Math.min(W * 0.48, 430);
-    const xTop = cx + laneOffset * (spreadTop * 0.52);
-    const xBot = cx + laneOffset * (spreadBot * 0.52);
-    const z = Math.pow(Math.max(0, Math.min(1.18, progress)), 1.65);
-    return {
-      x: xTop + (xBot - xTop) * z,
-      y: horizonY + (hitY - horizonY) * z,
-      scale: 0.25 + z * 0.92
+      countNum.textContent = n; countNum.classList.remove('tick'); void countNum.offsetWidth; countNum.classList.add('tick');
+      countdownEl.classList.add('show');
+      n--; countTimer = setTimeout(step, 620);
     };
+    step();
   }
-
-  function spawnHitFX(lane, perfect) {
-    const pos = getLaneX(lane, 1.0);
-    shockwaves.push({ x: pos.x, y: pos.y, r: 12, maxR: perfect ? 130 : 85, col: COLORS[lane], a: 0.95 });
-    const count = perfect ? 18 : 10;
-    for (let i = 0; i < count; i++) {
-      const ang = Math.random() * Math.PI * 2;
-      const sp = (Math.random() * 4.5 + 1.8) * (perfect ? 1.3 : 1.0);
-      particles.push({ x: pos.x, y: pos.y, vx: Math.cos(ang)*sp, vy: Math.sin(ang)*sp - 1.5, col: COLORS[lane], a: 1, r: Math.random()*3+1.5 });
+  function returnToMenu() {
+    runId++;
+    clearTimeout(countTimer); counting = false;
+    playing = false; paused = false; finished = false;
+    stopStems();
+    if (audioCtx && audioCtx.state !== 'running') audioCtx.resume();
+    pauseOverlay.classList.add('hidden'); endOverlay.classList.add('hidden'); countdownEl.classList.remove('show');
+    startOverlay.classList.remove('hidden');
+    comboCenter.classList.remove('show'); progFill.style.width = '0%';
+    refreshBest();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!audioCtx || !playing || finished) return;
+    if (document.hidden) {
+      if (!paused || counting) pauseGame(true);
+      else audioCtx.suspend();
+    } else if (pausedByHidden) {
+      pausedByHidden = false;
+      resumeWithCountdown();
     }
+  });
+
+  /* ============================== JUDGING ============================== */
+  function triggerLane(lane, tEvt, isAuto = false) {
+    laneFlash[lane] = Math.max(laneFlash[lane], 0.55);
+    const pad = pads[lane];
+    if (pad) { pad.classList.add('active'); clearTimeout(pad._t); pad._t = setTimeout(() => pad.classList.remove('active'), 110); }
+    if (!playing || paused || counting || finished) return;
+    if (!isAuto && autoplay) return;
+    const D = DIFFS[difficulty];
+    let best = null, bestDist = 999, nearest = 999;
+    for (let i = head; i < notesState.length; i++) {
+      const n = notesState[i];
+      if (n.t > tEvt + GHOST_WIN) break;
+      if (n.hit || n.missed || n.lane !== lane) continue;
+      const d = Math.abs(n.t - tEvt);
+      if (d < nearest) nearest = d;
+      if (d <= D.good && d < bestDist) { best = n; bestDist = d; }
+    }
+    if (!best) {
+      if (nearest > GHOST_WIN) registerGhost(lane);
+      return;
+    }
+    best.hit = true; best.judged = true;
+    const isPerf = isAuto || bestDist <= D.perf;
+    const w = isPerf ? 1 : 0.6;
+    if (isPerf) perfects++; else goods++;
+    weightSum += w; laneStats[lane].w += w; laneStats[lane].n++;
+    combo++; if (combo > maxCombo) maxCombo = combo;
+    const mult = Math.min(8, 1 + Math.floor(combo / 10));
+    score += (isPerf ? 300 : 180) * mult;
+    const wasOD = overdrive; overdrive = combo >= 30;
+    if (overdrive && !wasOD) playHydrophone();
+    stemDuckUntil[lane] = 0;
+    if (stemDucked[lane]) { stemDucked[lane] = false; stemGains[lane] && stemGains[lane].gain.setTargetAtTime(1.0, audioCtx.currentTime, 0.04); }
+    if (!isAuto) playSonarPing(lane, isPerf);
+    const early = best.t - tEvt;
+    showJudge(isPerf ? 'PERFECT' : (early > 0 ? 'GOOD · EARLY' : 'GOOD · LATE'), isPerf ? COLORS[lane] : '#d7e6ee');
+    spawnHitFX(lane, isPerf, best.power);
+    if (combo >= 15 && !voicedCombo15) { voicedCombo15 = true; playVoice('vo_combo', 'HARMONIC LOCK ENGAGED · 4-STEM RESONANCE RISING'); }
+    else if (combo >= 35 && !voicedOverdrive) { voicedOverdrive = true; playVoice('vo_overdrive', 'OVERDRIVE ACTIVE · ABYSSAL CYMATICS AT PEAK'); }
+    for (const m of [200, 100, 50, 25]) { if (combo === m && lastMilestone < m) { lastMilestone = m; comboMilestone(m); break; } }
+  }
+  function registerGhost(lane) {
+    ghosts++;
+    if (combo > 0) { combo = 0; overdrive = false; }
+    lastMilestone = 0;
+    showJudge('GHOST', 'rgba(255, 140, 160, 0.85)');
+    missShock = Math.max(missShock, 0.25);
+  }
+  function registerMiss(n) {
+    n.missed = true; n.judged = true;
+    misses++; laneStats[n.lane].n++;
+    if (combo >= 12 && songTime - lastMissVo > 14) { lastMissVo = songTime; playVoice('vo_miss', 'SIGNAL DRIFT DETECTED · RE-ACQUIRE THE RHYTHM'); }
+    combo = 0; overdrive = false; lastMilestone = 0;
+    showJudge('DRIFT', '#ff5468');
+    missShock = 1; shake = Math.max(shake, 7);
+    stemDuckUntil[n.lane] = audioCtx.currentTime + 1.15;
+    if (!stemDucked[n.lane] && stemGains[n.lane]) stemGains[n.lane].gain.setTargetAtTime(0.18, audioCtx.currentTime, 0.03);
+    stemDucked[n.lane] = true;
+  }
+  function showJudge(text, color) {
+    judgeTxt.textContent = text; judgeTxt.style.color = color;
+    judgeTxt.classList.remove('pop'); void judgeTxt.offsetWidth; judgeTxt.classList.add('pop');
+    comboNum.textContent = combo;
+    comboCenter.classList.toggle('show', combo > 0 || text === 'DRIFT' || text === 'GHOST');
+  }
+  function comboMilestone(m) {
+    milestoneEl.textContent = m + ' COMBO';
+    milestoneEl.classList.remove('go'); void milestoneEl.offsetWidth; milestoneEl.classList.add('go');
+    const horizonY = H * 0.36;
+    shockwaves.push({ x: W / 2, y: horizonY, r: 20, maxR: W, vr: 900, col: '#ffffff', a: 0.9, va: 1.1, flat: 0.32, lw: 3 });
+    for (let l = 0; l < 4; l++) { lanePulse[l] = 1; spawnHitFX(l, true, 1.5, 22); }
+    beatPulse = Math.max(beatPulse, 1.6);
+  }
+  function spawnHitFX(lane, perfect, power = 1, count) {
+    const pos = getLaneX(lane, 1.0);
+    const pw = Math.min(1.5, power) / 1.5;
+    laneFlash[lane] = 0.6 + 0.4 * pw;
+    lanePulse[lane] = Math.max(lanePulse[lane], perfect ? 1 : 0.7);
+    shockwaves.push({ x: pos.x, y: pos.y, r: 12, vr: 330, col: COLORS[lane], a: 0.95, va: 2.7, flat: 0.42, lw: 2.6 });
+    const c = count || (perfect ? 16 : 9);
+    for (let i = 0; i < c; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const sp = (Math.random() * 270 + 110) * (perfect ? 1.3 : 1.0);
+      particles.push({ x: pos.x, y: pos.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 90, col: lane, a: 1, r: Math.random() * 3 + 1.5 });
+    }
+    if (particles.length > 400) particles.splice(0, particles.length - 400);
   }
 
   function finishSong() {
-    playing = false;
-    finished = true;
-    const total = hits + misses;
-    const acc = total > 0 ? (hits / total) * 100 : 100;
-    const rank = acc >= 97 ? 'S+' : acc >= 92 ? 'S' : acc >= 84 ? 'A' : acc >= 70 ? 'B' : 'C';
-    document.getElementById('rankBig').textContent = rank;
-    document.getElementById('resScore').textContent = score.toLocaleString();
-    document.getElementById('resAcc').textContent = acc.toFixed(1) + '%';
-    document.getElementById('resCombo').textContent = maxCombo;
-    document.getElementById('resPerf').textContent = perfects;
+    playing = false; finished = true;
+    const judged = perfects + goods + misses;
+    const acc = judged > 0 ? (weightSum / judged) * 100 : 100;
+    const rank = acc >= 97 ? 'S+' : acc >= 92 ? 'S' : acc >= 84 ? 'A' : acc >= 70 ? 'B' : acc >= 55 ? 'C' : 'D';
+    $('rankBig').textContent = rank;
+    $('resScore').textContent = score.toLocaleString();
+    $('resAcc').textContent = acc.toFixed(1) + '%';
+    $('resCombo').textContent = maxCombo;
+    $('resJudge').textContent = `${perfects}/${goods}/${misses}`;
+    for (let l = 0; l < 4; l++) {
+      const s = laneStats[l], a = s.n ? (s.w / s.n) * 100 : 0;
+      $('sa' + l).textContent = s.n ? a.toFixed(1) + '%' : '—';
+      $('sab' + l).style.width = (s.n ? a : 0) + '%';
+    }
+    $('ghostLine').textContent = `GHOST TAPS ${ghosts} · ${DIFFS[difficulty].label} · OFFSET ${(userOffset * 1000 >= 0 ? '+' : '') + Math.round(userOffset * 1000)} MS`;
+    $('autoBadge').classList.toggle('show', autoplayUsed);
+    const prevBest = parseInt(LS.get(bestKey(difficulty), '0'), 10) || 0;
+    if (autoplayUsed || debugSeek > 0) {
+      $('bestLine').innerHTML = `BEST (${DIFFS[difficulty].label}) <b>${prevBest ? prevBest.toLocaleString() : '—'}</b> · ${autoplayUsed ? 'DEMO RUNS ARE NOT SAVED' : 'PRACTICE SEEK NOT SAVED'}`;
+    } else if (score > prevBest) {
+      LS.set(bestKey(difficulty), score);
+      $('bestLine').innerHTML = `<b>NEW BEST · ${DIFFS[difficulty].label}</b> · PREVIOUS ${prevBest ? prevBest.toLocaleString() : '—'}`;
+    } else {
+      $('bestLine').innerHTML = `BEST (${DIFFS[difficulty].label}) <b>${prevBest.toLocaleString()}</b>`;
+    }
     endOverlay.classList.remove('hidden');
+    comboCenter.classList.remove('show');
+    const stopAt = audioCtx.currentTime + 0.05;
+    stemSources.forEach(s => { try { s.stop(stopAt); } catch (e) {} });
     playVoice('vo_complete', 'TRANSMISSION COMPLETE · NULL ISLAND COORDINATES CONFIRMED');
   }
 
+  /* ============================== INPUT ============================== */
   window.addEventListener('keydown', e => {
+    if (e.code === 'KeyP' || e.code === 'Escape') {
+      e.preventDefault();
+      if (playing && !finished) { if (paused && !counting) resumeWithCountdown(); else if (!paused) pauseGame(); }
+      return;
+    }
     if (e.repeat) return;
-    if (e.code in KEYS) { e.preventDefault(); triggerLane(KEYS[e.code]); }
-    else if (e.code === 'Space' && !playing && !startOverlay.classList.contains('hidden')) { e.preventDefault(); startGame(); }
+    if (e.code in KEYS) {
+      if (e.target && e.target.tagName === 'INPUT' && e.code.startsWith('Arrow')) return;
+      e.preventDefault(); triggerLane(KEYS[e.code], eventSongTime(e));
+    } else if (e.code === 'Space') {
+      if (!playing && !startOverlay.classList.contains('hidden')) { e.preventDefault(); startGame(); }
+      else if (!playing && !endOverlay.classList.contains('hidden')) { e.preventDefault(); startGame(); }
+    }
   });
-  document.querySelectorAll('.pad').forEach(p => {
-    const lane = parseInt(p.dataset.lane, 10);
-    p.addEventListener('pointerdown', e => { e.preventDefault(); triggerLane(lane); });
+  pads.forEach(p => {
+    const lane = +p.dataset.lane;
+    p.addEventListener('pointerdown', e => { e.preventDefault(); triggerLane(lane, eventSongTime(e)); });
+  });
+  // Tap the sonar rings directly
+  canvas.addEventListener('pointerdown', e => {
+    const hy = hitY();
+    if (Math.abs(e.clientY - hy) > 95) return;
+    let bestL = -1, bd = 1e9;
+    for (let l = 0; l < 4; l++) { const p = getLaneX(l, 1); const d = Math.abs(e.clientX - p.x); if (d < bd) { bd = d; bestL = l; } }
+    const spacing = Math.abs(getLaneX(1, 1).x - getLaneX(0, 1).x);
+    if (bestL >= 0 && bd <= Math.max(44, spacing * 0.55)) { e.preventDefault(); triggerLane(bestL, eventSongTime(e)); }
   });
   startBtn.addEventListener('click', startGame);
-  document.getElementById('playAgainBtn').addEventListener('click', startGame);
-  document.getElementById('restartBtn').addEventListener('click', startGame);
+  $('playAgainBtn').addEventListener('click', startGame);
+  $('restartBtn').addEventListener('click', e => { e.currentTarget.blur(); startGame(); });
+  $('pauseRestartBtn').addEventListener('click', startGame);
+  $('menuBtn').addEventListener('click', returnToMenu);
+  $('endMenuBtn').addEventListener('click', returnToMenu);
+  $('resumeBtn').addEventListener('click', resumeWithCountdown);
+  pauseBtn.addEventListener('click', e => { e.currentTarget.blur(); if (!playing) return; if (paused && !counting) resumeWithCountdown(); else if (!paused) pauseGame(); });
+  $('offsetBtn').addEventListener('click', e => {
+    e.currentTarget.blur();
+    if (playing && !finished) { pauseGame(); $('offsetPause').focus(); } else if (!startOverlay.classList.contains('hidden')) $('offsetStart').focus();
+  });
 
-  // Main 60fps Abyssal Cymatic Ocean Render Loop
-  let tIdle = 0;
-  function render() {
-    requestAnimationFrame(render);
-    tIdle += 0.016;
-
-    let bassEnergy = 0.15, midEnergy = 0.15;
-    if (playing && audioCtx && analyser) {
-      songTime = audioCtx.currentTime - startTime;
+  /* ============================== RENDER LOOP ============================== */
+  function update(dt) {
+    let bass = 0.12, mid = 0.12;
+    if (audioCtx && analyser && (playing || finished)) {
       analyser.getByteFrequencyData(freqData);
-      let bSum = 0, mSum = 0;
-      for (let i = 0; i < 12; i++) bSum += freqData[i];
-      for (let i = 12; i < 48; i++) mSum += freqData[i];
-      bassEnergy = bSum / (12 * 255);
-      midEnergy = mSum / (36 * 255);
+      let b = 0, m = 0;
+      for (let i = 1; i <= 6; i++) b += freqData[i];
+      for (let i = 7; i < 64; i++) m += freqData[i];
+      bass = b / (6 * 255); mid = m / (57 * 255);
+    }
+    bassSmooth += (bass - bassSmooth) * Math.min(1, dt * 14);
+    midSmooth += (mid - midSmooth) * Math.min(1, dt * 14);
 
-      // Autoplay & miss check
-      const missWin = mode === 'focus' ? 0.19 : 0.15;
-      for (let i = 0; i < notesState.length; i++) {
+    if (playing && !paused) {
+      songTime = songNow();
+      const D = DIFFS[difficulty];
+      while (head < notesState.length && (notesState[head].hit || notesState[head].missed)) head++;
+      for (let i = head; i < notesState.length; i++) {
         const n = notesState[i];
+        if (n.t > songTime + 0.2) break;
         if (n.hit || n.missed) continue;
-        if (autoplay && songTime >= n.t - 0.035) {
-          triggerLane(n.lane, true);
-        } else if (songTime - n.t > missWin) {
-          n.missed = true;
-          misses++;
-          if (combo >= 12 && songTime - lastMissVo > 14) {
-            lastMissVo = songTime;
-            playVoice('vo_miss', 'SIGNAL DRIFT DETECTED · RE-ACQUIRE THE RHYTHM');
-          }
-          combo = 0; overdrive = false;
-          showJudge('DRIFT', '#ff5468');
-          // Dynamic stem ducking penalty!
-          stemDuckUntil[n.lane] = audioCtx.currentTime + 1.15;
-          if (stemGains[n.lane]) {
-            stemGains[n.lane].gain.setTargetAtTime(0.18, audioCtx.currentTime, 0.03);
-          }
-        }
-        if (n.t > songTime + 2.2) break;
+        if (autoplay && songTime >= n.t) { autoplayUsed = true; triggerLane(n.lane, n.t, true); }
+        else if (songTime - n.t > D.good) registerMiss(n);
       }
-
-      // Recover ducked stems after penalty expires
       const nowAC = audioCtx.currentTime;
       for (let l = 0; l < 4; l++) {
-        const ducked = stemDuckUntil[l] > nowAC;
-        if (!ducked && stemGains[l] && stemGains[l].gain.value < 0.95) {
-          stemGains[l].gain.setTargetAtTime(1.0, nowAC, 0.12);
-        }
-        const bar = document.getElementById('bar' + l);
-        if (bar) {
-          const lvl = ducked ? 18 : Math.min(100, 38 + (l < 2 ? bassEnergy : midEnergy) * 95);
-          bar.style.width = lvl + '%';
-          bar.style.opacity = ducked ? '0.35' : '1';
-        }
+        if (stemDucked[l] && stemDuckUntil[l] <= nowAC) { stemDucked[l] = false; stemGains[l] && stemGains[l].gain.setTargetAtTime(1.0, nowAC, 0.12); }
+        rows[l].classList.toggle('ducked', stemDucked[l]);
+        pads[l].classList.toggle('ducked', stemDucked[l]);
+        bars[l].style.width = (stemDucked[l] ? 18 : Math.min(100, 38 + (l < 2 ? bassSmooth : midSmooth) * 95)) + '%';
+        bars[l].style.opacity = stemDucked[l] ? '0.35' : '1';
       }
-
-      // HUD updates
       scoreVal.textContent = String(score).padStart(6, '0');
-      const total = hits + misses;
-      accVal.textContent = (total > 0 ? (hits / total) * 100 : 100).toFixed(1) + '%';
+      const judged = perfects + goods + misses;
+      accVal.textContent = (judged ? (weightSum / judged) * 100 : 100).toFixed(1) + '%';
       multVal.textContent = 'x' + Math.min(8, 1 + Math.floor(combo / 10));
-      const dur = beatmap ? beatmap.duration : 178;
-      progFill.style.width = Math.min(100, Math.max(0, (songTime / dur) * 100)) + '%';
-      const fmt = s => `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
-      timeVal.textContent = `${fmt(Math.max(0, songTime))} / ${fmt(dur)}`;
-      if (songTime >= dur - 0.5 && !finished) finishSong();
+      progFill.style.width = Math.min(100, Math.max(0, (songTime / endAt) * 100)) + '%';
+      const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+      timeVal.textContent = `${fmt(Math.max(0, songTime))} / ${fmt(endAt)}`;
+      if (songTime + userOffset >= endAt && !finished) finishSong();
     }
+    // beat-synced pulse (120 BPM quarter notes on the detected grid)
+    const st = playing ? songTime : tIdle;
+    const beatPhase = ((((st - gridPhase) * 2) % 1) + 1) % 1;
+    const bp = playing && !paused ? Math.exp(-beatPhase * 7) : 0;
+    beatPulse = Math.max(bp, beatPulse - dt * 3);
 
-    // Background Abyssal Sky & Horizon Glow
-    const horizonY = H * 0.36;
+    const odTarget = overdrive ? 1 : 0;
+    odSmooth += (odTarget - odSmooth) * Math.min(1, dt * 2.5);
+    missShock = Math.max(0, missShock - dt * 3.2);
+    shake = Math.max(0, shake - dt * 40);
+    for (let l = 0; l < 4; l++) { laneFlash[l] = Math.max(0, laneFlash[l] - dt * 4.8); lanePulse[l] = Math.max(0, lanePulse[l] - dt * 1.7); }
+    for (let i = shockwaves.length - 1; i >= 0; i--) { const s = shockwaves[i]; s.r += s.vr * dt; s.a -= s.va * dt; if (s.a <= 0) shockwaves.splice(i, 1); }
+    for (let i = particles.length - 1; i >= 0; i--) { const p = particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 504 * dt; p.a -= 1.92 * dt; if (p.a <= 0) particles.splice(i, 1); }
+    return beatPhase;
+  }
+
+  function drawFallbackBackground(horizonY) {
     const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
-    sky.addColorStop(0, '#02050b');
-    sky.addColorStop(0.65, overdrive ? '#081b2a' : '#05101c');
-    sky.addColorStop(1, overdrive ? '#0b3838' : '#08222a');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, horizonY);
-
-    // Stars
-    for (const s of stars) {
-      const a = 0.25 + 0.45 * Math.sin(tIdle * 1.4 + s.p);
-      ctx.fillStyle = `rgba(195, 240, 255, ${a})`;
-      ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2); ctx.fill();
-    }
-
-    // Ocean base
+    sky.addColorStop(0, '#02050b'); sky.addColorStop(1, odSmooth > 0.5 ? '#0b3838' : '#08222a');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, horizonY);
     const sea = ctx.createLinearGradient(0, horizonY, 0, H);
-    sea.addColorStop(0, '#061924');
-    sea.addColorStop(0.5, '#040d17');
-    sea.addColorStop(1, '#02050a');
-    ctx.fillStyle = sea;
-    ctx.fillRect(0, horizonY, W, H - horizonY);
-
-    // Concentric Cymatic Sonar Rings radiating from the Null Island Buoy on the horizon!
-    const cx = W * 0.5;
-    const pulseR = 1 + bassEnergy * 0.45;
-    for (let k = 0; k < 7; k++) {
-      const phase = ((tIdle * 0.42 + k / 7) % 1);
-      const rx = (45 + phase * W * 0.58) * pulseR;
-      const ry = (10 + phase * H * 0.28) * pulseR;
-      const alpha = (1 - phase) * (overdrive ? 0.38 : 0.22);
-      ctx.strokeStyle = overdrive ? `rgba(0, 240, 181, ${alpha})` : `rgba(56, 196, 255, ${alpha})`;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.ellipse(cx, horizonY + 14 + phase * 85, rx, ry, 0, 0, Math.PI * 2);
-      ctx.stroke();
+    sea.addColorStop(0, '#061924'); sea.addColorStop(1, '#02050a');
+    ctx.fillStyle = sea; ctx.fillRect(0, horizonY, W, H - horizonY);
+    for (let k = 0; k < 6; k++) {
+      const phase = (tIdle * 0.42 + k / 6) % 1;
+      ctx.strokeStyle = `rgba(56,196,255,${(1 - phase) * 0.2})`; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(W / 2, horizonY + 14 + phase * 85, (45 + phase * W * 0.58) * (1 + bassSmooth * 0.45), (10 + phase * H * 0.28), 0, 0, Math.PI * 2); ctx.stroke();
     }
+    if (missShock > 0) { ctx.fillStyle = `rgba(255,40,60,${missShock * 0.18})`; ctx.fillRect(0, 0, W, H); }
+  }
 
-    // Glowing Null Island Oceanographic Buoy Silhouette at 0°N 0°E
-    const buoyPulse = 0.7 + bassEnergy * 0.9;
-    const glow = ctx.createRadialGradient(cx, horizonY - 12, 2, cx, horizonY - 12, 75 * buoyPulse);
-    glow.addColorStop(0, overdrive ? 'rgba(0, 255, 195, 0.85)' : 'rgba(0, 240, 181, 0.62)');
-    glow.addColorStop(0.5, 'rgba(56, 196, 255, 0.16)');
-    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath(); ctx.arc(cx, horizonY - 12, 75 * buoyPulse, 0, Math.PI * 2); ctx.fill();
+  function render(now) {
+    requestAnimationFrame(render);
+    const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
+    lastFrame = now;
+    tIdle += dt;
+    const beatPhase = update(dt);
+    const horizonY = H * 0.36, cx = W / 2;
+    const zoom = 1 + 0.012 * beatPulse * (1 + odSmooth * 0.6);
+    const lanes = [0, 1, 2, 3].map(l => getLaneX(l, 1));
+    const useGL = gfx && gfx.active;
+    if (useGL) gfx.draw({ time: tIdle, bass: bassSmooth, overdrive: odSmooth, shock: missShock, pulse: lanePulse, lanes, horizon: horizonY, beat: beatPulse, zoom });
 
-    // Buoy lattice tower
-    ctx.strokeStyle = 'rgba(180, 245, 232, 0.85)';
-    ctx.lineWidth = 2;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const sx = shake ? (Math.random() - 0.5) * shake : 0, sy = shake ? (Math.random() - 0.5) * shake : 0;
+    ctx.setTransform(DPR * zoom, 0, 0, DPR * zoom, DPR * (cx * (1 - zoom) + sx), DPR * (horizonY * (1 - zoom) + sy));
+    if (!useGL) drawFallbackBackground(horizonY);
+
+    // Buoy lattice tower (glow comes from the shader bloom)
+    ctx.strokeStyle = 'rgba(200, 250, 240, 0.9)'; ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(cx - 14, horizonY + 6); ctx.lineTo(cx, horizonY - 38); ctx.lineTo(cx + 14, horizonY + 6);
     ctx.moveTo(cx - 8, horizonY - 12); ctx.lineTo(cx + 8, horizonY - 12);
     ctx.stroke();
-    ctx.fillStyle = '#00f0b5';
-    ctx.beginPath(); ctx.arc(cx, horizonY - 40, 4 + bassEnergy * 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e8fff9';
+    ctx.beginPath(); ctx.arc(cx, horizonY - 40, 3 + bassSmooth * 3.5, 0, Math.PI * 2); ctx.fill();
 
-    // FFT Spectrum Horizon Bars
-    if (freqData && playing) {
-      const bars = 44, bw = (W * 0.68) / bars;
-      for (let i = 0; i < bars; i++) {
-        const v = freqData[i + 2] / 255;
-        const bh = v * 58;
-        ctx.fillStyle = `rgba(0, 240, 181, ${0.12 + v * 0.35})`;
-        ctx.fillRect(cx - (bars * bw) / 2 + i * bw, horizonY - bh, bw - 3, bh);
+    // FFT spectrum on the horizon
+    if (freqData && (playing || finished)) {
+      const nb = 44, bw = (W * 0.68) / nb, x0 = cx - (nb * bw) / 2;
+      for (let i = 0; i < nb; i++) {
+        const v = freqData[2 + Math.floor(i * 1.8)] / 255, bh = v * 54;
+        ctx.fillStyle = `rgba(0, 240, 181, ${0.10 + v * 0.32})`;
+        ctx.fillRect(x0 + i * bw, horizonY - bh, bw - 3, bh);
       }
     }
 
-    // 4-Lane Sonar Highway Perspective Grid
+    // Lane rails
     for (let l = 0; l < 4; l++) {
-      const p0 = getLaneX(l, 0);
-      const p1 = getLaneX(l, 1.04);
-      ctx.strokeStyle = laneFlash[l] > 0.05 ? COLORS[l] : 'rgba(110, 180, 210, 0.18)';
-      ctx.lineWidth = laneFlash[l] > 0.05 ? 3.5 : 1.5;
+      const p0 = getLaneX(l, 0), p1 = getLaneX(l, 1.04);
+      const f = laneFlash[l];
+      ctx.strokeStyle = f > 0.05 ? COLORS[l] : 'rgba(130, 200, 225, 0.22)';
+      ctx.globalAlpha = f > 0.05 ? 0.4 + f * 0.6 : 1;
+      ctx.lineWidth = 1.5 + f * 2.5;
       ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
-
-      // Hit receptor ring
-      const ph = getLaneX(l, 1.0);
-      ctx.save();
-      ctx.strokeStyle = COLORS[l];
-      ctx.globalAlpha = 0.45 + laneFlash[l] * 0.55;
-      ctx.lineWidth = 3 + laneFlash[l] * 3;
-      ctx.beginPath();
-      ctx.ellipse(ph.x, ph.y, 34, 15, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      if (laneFlash[l] > 0.05) {
-        ctx.fillStyle = COLORS[l];
-        ctx.globalAlpha = laneFlash[l] * 0.25;
-        ctx.fill();
-      }
-      ctx.restore();
-      laneFlash[l] = Math.max(0, laneFlash[l] - 0.08);
     }
-
-    // Horizon horizontal wave lines scrolling toward player on 120 BPM beat!
-    const beatPhase = playing ? (songTime * 2) % 1 : (tIdle * 2) % 1;
+    ctx.globalAlpha = 1;
+    // Beat lines travelling toward the player
     for (let b = 0; b < 5; b++) {
-      const prog = ((b + beatPhase) / 5);
-      const left = getLaneX(-0.5, prog);
-      const right = getLaneX(3.5, prog);
-      ctx.strokeStyle = `rgba(90, 195, 225, ${0.06 + prog * 0.12})`;
-      ctx.lineWidth = 1;
+      const prog = (b + beatPhase) / 5;
+      const left = getLaneX(-0.5, prog), right = getLaneX(3.5, prog);
+      ctx.strokeStyle = `rgba(120, 215, 240, ${0.05 + prog * 0.14})`; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(left.x, left.y); ctx.lineTo(right.x, right.y); ctx.stroke();
     }
+    // Receptor rings (crisp layered strokes)
+    for (let l = 0; l < 4; l++) {
+      const p = lanes[l], f = laneFlash[l];
+      ctx.strokeStyle = COLORS[l];
+      ctx.globalAlpha = 0.18 + f * 0.3; ctx.lineWidth = 8 + f * 6;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, 34, 15, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 0.6 + f * 0.4; ctx.lineWidth = 2.5 + f * 2;
+      ctx.stroke();
+      if (f > 0.05) { ctx.fillStyle = COLORS[l]; ctx.globalAlpha = f * 0.25; ctx.fill(); }
+    }
+    ctx.globalAlpha = 1;
 
-    // Incoming Notes (1.65s lead time from horizon buoy to hit ring)
-    if (playing) {
-      const lead = 1.65;
-      for (let i = 0; i < notesState.length; i++) {
+    // Notes + chord connectors
+    if (playing || paused) {
+      const vis = [];
+      for (let i = head; i < notesState.length; i++) {
         const n = notesState[i];
-        if (n.hit || n.missed) continue;
-        const dt = n.t - songTime;
-        if (dt > lead) break;
-        if (dt < -0.2) continue;
-        const prog = 1 - (dt / lead);
-        const pos = getLaneX(n.lane, prog);
-        const rx = 32 * pos.scale, ry = 13 * pos.scale;
-        ctx.save();
-        ctx.shadowColor = COLORS[n.lane];
-        ctx.shadowBlur = 18;
+        const dtN = n.t - songTime;
+        if (dtN > LEAD) break;
+        if (n.hit || n.missed || dtN < -0.2) continue;
+        const pos = getLaneX(n.lane, 1 - dtN / LEAD);
+        vis[i] = pos;
+        if (n.chord !== undefined && n.chord < i && vis[n.chord]) {
+          const a = vis[n.chord];
+          ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 9 * pos.scale; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(pos.x, pos.y); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2.5 * pos.scale;
+          ctx.stroke(); ctx.lineCap = 'butt';
+        }
+      }
+      for (let i = head; i < notesState.length; i++) {
+        const pos = vis[i]; const n = notesState[i];
+        if (n.t - songTime > LEAD) break;
+        if (!pos) continue;
+        const rx = 32 * pos.scale, ry = 13 * pos.scale, gs = rx * 2.6;
+        ctx.globalAlpha = 0.9;
+        ctx.drawImage(glowSprites[n.lane], pos.x - gs, pos.y - gs * 0.5, gs * 2, gs);
+        ctx.globalAlpha = 1;
         ctx.fillStyle = COLORS[n.lane];
         ctx.beginPath(); ctx.ellipse(pos.x, pos.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = n.dbl ? '#ffffff' : 'rgba(255,255,255,0.55)'; ctx.lineWidth = n.dbl ? 2.2 : 1.2; ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.85;
         ctx.beginPath(); ctx.ellipse(pos.x, pos.y, rx * 0.45, ry * 0.42, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
+        ctx.globalAlpha = 1;
       }
     }
 
-    // Shockwaves & Particles
-    for (let i = shockwaves.length - 1; i >= 0; i--) {
-      const sw = shockwaves[i];
-      sw.r += 5.5; sw.a -= 0.045;
-      if (sw.a <= 0) { shockwaves.splice(i, 1); continue; }
-      ctx.save();
-      ctx.strokeStyle = sw.col; ctx.globalAlpha = sw.a; ctx.lineWidth = 2.6;
-      ctx.beginPath(); ctx.ellipse(sw.x, sw.y, sw.r, sw.r * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
+    // Shockwaves & particles
+    for (const s of shockwaves) {
+      ctx.strokeStyle = s.col; ctx.globalAlpha = Math.max(0, s.a); ctx.lineWidth = s.lw;
+      ctx.beginPath(); ctx.ellipse(s.x, s.y, s.r, s.r * s.flat, 0, 0, Math.PI * 2); ctx.stroke();
     }
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.x += p.vx; p.y += p.vy; p.vy += 0.14; p.a -= 0.032;
-      if (p.a <= 0) { particles.splice(i, 1); continue; }
-      ctx.fillStyle = p.col; ctx.globalAlpha = p.a;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = 1;
+    for (const p of particles) {
+      ctx.fillStyle = COLORS[p.col]; ctx.globalAlpha = Math.max(0, p.a);
+      ctx.fillRect(p.x - p.r * 0.5, p.y - p.r * 0.5, p.r, p.r);
     }
+    ctx.globalAlpha = 1;
   }
-  render();
+  requestAnimationFrame(render);
+
+  // Read-only telemetry for automated verification
+  window.__SONAR = {
+    gl: GLINFO,
+    get state() {
+      return { playing, paused, counting, finished, difficulty, autoplay, autoplayUsed, offsetMs: Math.round(userOffset * 1000),
+        songTime, notes: notesState.length, perfects, goods, misses, ghosts, combo, score, ctxState: audioCtx ? audioCtx.state : 'none', endAt };
+    },
+    chartCounts() { return rawMap ? { easy: buildChart('easy').length, normal: buildChart('normal').length, hard: buildChart('hard').length,
+      chordsNormal: buildChart('normal').filter(n => n.chord !== undefined).length / 2, gridPhase } : null; }
+  };
 })();
 </script>
 </body>
