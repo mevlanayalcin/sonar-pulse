@@ -217,7 +217,66 @@
 <body>
 <div class="progress-wrap"><div class="progress-fill" id="progFill"></div></div>
 <canvas id="bg"></canvas>
+<canvas id="buoy3d" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;"></canvas>
 <canvas id="stage"></canvas>
+<script type="module">
+import * as THREE from './vendor/three.module.min.js';
+import { GLTFLoader } from './vendor/GLTFLoader.js';
+(() => {
+  const c3 = document.getElementById('buoy3d');
+  if (!c3) return;
+  let ren, cam, sc, buoy = null;
+  try {
+    ren = new THREE.WebGLRenderer({ canvas: c3, alpha: true, antialias: true, powerPreference: 'high-performance' });
+    ren.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    ren.setSize(window.innerWidth, window.innerHeight, false);
+    ren.toneMapping = THREE.ACESFilmicToneMapping;
+    sc = new THREE.Scene();
+    cam = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
+    cam.position.set(0, 1.5, 11.5);
+    sc.add(new THREE.HemisphereLight(0x88d8d0, 0x0a1c2e, 0.85));
+    const kl = new THREE.DirectionalLight(0xffffff, 1.3); kl.position.set(3, 6, 10); sc.add(kl);
+    const rl = new THREE.DirectionalLight(0x00f0b5, 0.95); rl.position.set(-6, 4, -4); sc.add(rl);
+    new GLTFLoader().load('./models/buoy.glb', gltf => {
+      const m = gltf.scene;
+      m.traverse(ch => {
+        if (ch.isMesh && ch.material) {
+          const mat = ch.material;
+          if (typeof mat.metalness === 'number') mat.metalness = Math.min(mat.metalness, 0.30);
+          if (typeof mat.roughness === 'number') mat.roughness = Math.max(mat.roughness, 0.32);
+          mat.needsUpdate = true;
+        }
+      });
+      const box = new THREE.Box3().setFromObject(m);
+      const sz = box.getSize(new THREE.Vector3());
+      const scf = 2.1 / (Math.max(sz.x, sz.y, sz.z) || 1);
+      m.scale.setScalar(scf);
+      const ctr = box.getCenter(new THREE.Vector3()).multiplyScalar(scf);
+      m.position.set(-ctr.x, -ctr.y, -ctr.z);
+      const grp = new THREE.Group(); grp.add(m);
+      grp.position.set(0, 0.8, 0);
+      sc.add(grp);
+      buoy = grp;
+    }, undefined, () => {});
+    window.addEventListener('resize', () => {
+      cam.aspect = window.innerWidth / window.innerHeight;
+      cam.updateProjectionMatrix();
+      ren.setSize(window.innerWidth, window.innerHeight, false);
+    });
+    const tick = now => {
+      requestAnimationFrame(tick);
+      if (buoy) {
+        const t = now * 0.001;
+        buoy.rotation.y = t * 0.55;
+        buoy.rotation.z = Math.sin(t * 2.1) * 0.06;
+        buoy.position.y = 0.72 + Math.sin(t * 2.6) * 0.12;
+      }
+      ren.render(sc, cam);
+    };
+    requestAnimationFrame(tick);
+  } catch {}
+})();
+</script>
 
 <div class="hud-top">
   <div class="coord-badge">
@@ -296,7 +355,7 @@
     <div class="load-wrap" id="loadWrap"><div class="load-fill" id="loadFill"></div></div>
     <div class="load-txt" id="loadTxt"></div>
     <div class="err-msg" id="errMsg"></div>
-    <div class="foot-note">Space to start · P / Esc to pause · WebGL2 GLSL ocean renderer · Original 4-stem track composed in Google Flow Music (Lyria 3.5) · Tactical radio callouts &amp; hydrophone SFX synthesized with ElevenLabs · Built by Mevlana Yalcin</div>
+    <div class="foot-note">Space to start · P / Esc to pause · WebGL2 GLSL ocean + 3D GLB Buoy · Flow Music (Lyria 3.5) · ElevenLabs voice &amp; SFX · Built by Mevlana Yalcin</div>
   </div>
 </div>
 
